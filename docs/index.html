@@ -278,7 +278,14 @@
   }
   footer a { color: var(--fg2); }
   footer a:hover { color: var(--fg); }
-  footer .fbrand { color: var(--fg); font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+  footer .fbrand { color: var(--fg); font-weight: 700; font-size: 15px; margin-bottom: 16px; }
+  .footer-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px;
+    max-width: 720px; margin: 0 auto 24px; text-align: left;
+  }
+  .foot-label { color: var(--fg); font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+  .footer-grid p { margin-bottom: 4px; font-size: 13px; }
+  @media (max-width: 600px) { .footer-grid { grid-template-columns: 1fr; gap: 20px; } }
 
   /* ---- Anim ---- */
   @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
@@ -739,10 +746,25 @@ k8s_kubectl get nodes</code></pre>
 <footer>
   <div class="container">
     <p class="fbrand">🧰 K8sToolbox</p>
-    <p><a href="https://github.com/yi-nology/k8stoolbox">GitHub</a> · <a href="llms.txt">llms.txt（AI 参考）</a> ·
-      基于 <a href="https://github.com/yi-nology/shellkit">shellkit</a> ·
-      <a href="https://github.com/yi-nology">yi-nology</a></p>
-    <p style="margin-top:8px">把复杂运维变简单</p>
+    <div class="footer-grid">
+      <div>
+        <p class="foot-label">产品</p>
+        <p><a href="#features">特性</a> · <a href="#demos">演示</a> · <a href="#commands">命令一览</a> · <a href="#quickstart">安装</a></p>
+        <p><a href="https://github.com/yi-nology/k8stoolbox/releases">Releases</a></p>
+      </div>
+      <div>
+        <p class="foot-label">开发者</p>
+        <p><a href="https://github.com/yi-nology/k8stoolbox">GitHub 仓库</a> · <a href="llms.txt">llms.txt（AI 入口）</a></p>
+        <p><a href="https://github.com/yi-nology/shellkit">shellkit 库</a> · <a href="#arch">架构</a></p>
+      </div>
+      <div>
+        <p class="foot-label">同族项目</p>
+        <p><a href="https://yi-nology.github.io/linuxtoolbox/">LinuxToolbox</a>（主机运维）</p>
+        <p><a href="https://yi-nology.github.io/vmtoolbox/">vmToolbox</a>（虚拟机运维）</p>
+        <p><a href="https://github.com/yi-nology">yi-nology</a></p>
+      </div>
+    </div>
+    <p style="margin-top:20px;color:var(--fg3);font-size:13px">Apache-2.0 · © 2026 yi-nology · 把复杂运维变简单</p>
   </div>
 </footer>
 
