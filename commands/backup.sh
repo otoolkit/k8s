@@ -81,7 +81,12 @@ cmd_backup() {
   esac
 
   backup_write_manifest "$__dir" "$__action"
-  log_ok "备份完成: $__dir"
+  if [ "$__rc" -eq 0 ]; then
+    log_ok "备份完成: $__dir"
+  else
+    # 子项失败时不能报成功（曾出现集群不可达却打印「备份完成」的误导）
+    log_warn "备份结束，但有子项失败(rc=$__rc): $__dir"
+  fi
   printf '%s\n' "$__dir"
   return "$__rc"
 }
@@ -97,9 +102,9 @@ backup_do_etcd() {
   fi
 
   __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-  __cacert=$(k8s_conf ETCD_CACERT "/etc/kubernetes/pki/etcd/ca.crt")
-  __cert=$(k8s_conf ETCD_CERT "/etc/kubernetes/pki/etcd/server.crt")
-  __key=$(k8s_conf ETCD_KEY "/etc/kubernetes/pki/etcd/server.key")
+  __cacert=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
+  __cert=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
+  __key=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
 
   if [ ! -f "$__cacert" ] || [ ! -f "$__cert" ] || [ ! -f "$__key" ]; then
     log_warn "etcd 证书不全，跳过快照（需在控制面节点执行，或配置 ETCD_CACERT/ETCD_CERT/ETCD_KEY）"
@@ -170,10 +175,15 @@ backup_do_config() {
   local __dir=${1:-} __kc="" __kadm="" __pki=""
   __kc=$(k8s_conf KUBECONFIG "")
   if [ -z "$__kc" ]; then
-    __kc="${HOME}/.kube/config"
+    if [ -f "${HOME}/.kube/config" ]; then
+      __kc="${HOME}/.kube/config"
+    elif [ "$(k8s_distro)" = "k3s" ] && [ -f /etc/rancher/k3s/k3s.yaml ]; then
+      # k3s 根用户没有 ~/.kube/config，真实 kubeconfig 在 /etc/rancher/k3s/
+      __kc=/etc/rancher/k3s/k3s.yaml
+    fi
   fi
-  __kadm=$(k8s_conf KUBEADM_CONF "/etc/kubernetes/kubeadm-config.yaml")
-  __pki=$(k8s_conf KUBEADM_PKI_DIR "/etc/kubernetes/pki")
+  __kadm=$(k8s_conf_dd KUBEADM_CONF "/etc/rancher/k3s/config.yaml" "/etc/kubernetes/kubeadm-config.yaml")
+  __pki=$(k8s_conf_dd KUBEADM_PKI_DIR "/var/lib/rancher/k3s/server/tls" "/etc/kubernetes/pki")
 
   if [ -f "$__kc" ]; then
     fs_atomic_copy "$__kc" "$__dir/kubeconfig" || true

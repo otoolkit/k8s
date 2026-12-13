@@ -56,9 +56,13 @@ deploy_preflight() {
     k8s_check_ok "内核: $(uname -sr)"
   fi
 
-  # 必备工具
+  # 必备工具（k3s 自带 kubelet/kubectl，没有 kubeadm，按发行版检查）
   local __t=""
-  for __t in kubectl kubeadm kubelet; do
+  local __need="kubectl kubeadm kubelet"
+  if [ "$(k8s_distro)" = "k3s" ]; then
+    __need="kubectl k3s"
+  fi
+  for __t in $__need; do
     if os_has_cmd "$__t"; then
       k8s_check_ok "已安装: $__t ($(k8s_tool_version "$__t"))"
     else
@@ -73,12 +77,12 @@ deploy_preflight() {
     k8s_check_fail "未检测到容器运行时（containerd/docker/crictl）"
   fi
 
-  # swap 必须关（kubeadm 默认要求）
+  # swap 必须关（kubeadm 与 k3s 都建议关闭）
   __swp=$(awk '/SwapTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo "")
   if [ -z "$__swp" ]; then
     k8s_check_skip "swap 检查: 读不到 /proc/meminfo（非 Linux？）"
   elif [ "${__swp:-0}" -gt 0 ]; then
-    k8s_check_warn "swap 未关闭（kubeadm 需要 swapoff -a 并注释 fstab）"
+    k8s_check_warn "swap 未关闭（建议 swapoff -a 并注释 fstab）"
   else
     k8s_check_ok "swap 已关闭"
   fi
@@ -128,6 +132,21 @@ deploy_init() {
   __conf=$(k8s_conf KUBEADM_CONF "/etc/kubernetes/kubeadm-config.yaml")
   __pod_cidr=$(k8s_conf POD_CIDR "10.244.0.0/16")
 
+  if [ "$(k8s_distro)" = "k3s" ]; then
+    # k3s 没有 kubeadm init，初始化 = 装二进制 + 起 server；环境差异大，只给步骤
+    printf '%s\n' \
+      "# k3s 初始化（离线）" \
+      "install -m755 k3s /usr/local/bin/k3s" \
+      "k3s server --token <节点加入token> &   # 或用配套 install.sh 创建 systemd 单元" \
+      "kubectl get nodes                     # Ready 后在工作节点执行 deploy join"
+    if [ -z "$__apply" ]; then
+      log_warn "演练模式（加 --apply 执行）"
+      return 0
+    fi
+    log_error "k3s 环境不自动执行初始化（各节点安装方式差异大），请按上述步骤手动执行"
+    return "$SK_PRECOND"
+  fi
+
   if [ -f "$__conf" ]; then
     log_info "使用配置文件: $__conf"
     if [ -z "$__apply" ]; then
@@ -167,6 +186,19 @@ deploy_init() {
 # deploy_join TOKEN APPLY —— 工作节点加入
 deploy_join() {
   local __token=${1:-} __apply=${2:-} __cmd="" __api="" __hash=""
+  if [ "$(k8s_distro)" = "k3s" ]; then
+    __token=${__token:-$(k8s_conf KUBEADM_TOKEN "")}
+    __api=$(k8s_conf KUBEADM_API_SERVER "127.0.0.1:6443")
+    printf '%s\n' "# k3s 工作节点加入（离线）" \
+      "install -m755 k3s /usr/local/bin/k3s" \
+      "k3s agent --server https://${__api} --token ${__token:-<token>}"
+    if [ -z "$__apply" ]; then
+      log_warn "演练模式（加 --apply 执行）"
+      return 0
+    fi
+    log_error "k3s 环境不自动执行 join，请按上述步骤手动执行"
+    return "$SK_PRECOND"
+  fi
   if ! os_has_cmd kubeadm; then
     log_error "本机没有 kubeadm"
     return "$SK_PRECOND"

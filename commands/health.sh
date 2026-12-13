@@ -222,7 +222,7 @@ health_pvc() {
 # health_certs —— 证书有效期
 health_certs() {
   local __pki="" __f="" __warn_days="" __ok=0
-  __pki=$(k8s_conf KUBEADM_PKI_DIR "/etc/kubernetes/pki")
+  __pki=$(k8s_conf_dd KUBEADM_PKI_DIR "/var/lib/rancher/k3s/server/tls" "/etc/kubernetes/pki")
   __warn_days=$(k8s_conf HEALTH_CERT_WARN_DAYS "30")
 
   if [ ! -d "$__pki" ]; then

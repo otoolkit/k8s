@@ -114,9 +114,9 @@ upgrade_precheck() {
   if os_has_cmd etcdctl; then
     local __ep="" __cacert="" __cert="" __key=""
     __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-    __cacert=$(k8s_conf ETCD_CACERT "/etc/kubernetes/pki/etcd/ca.crt")
-    __cert=$(k8s_conf ETCD_CERT "/etc/kubernetes/pki/etcd/server.crt")
-    __key=$(k8s_conf ETCD_KEY "/etc/kubernetes/pki/etcd/server.key")
+    __cacert=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
+    __cert=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
+    __key=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
     if [ -f "$__cacert" ] && [ -f "$__cert" ] && [ -f "$__key" ]; then
       if run --no-die etcdctl --endpoints="$__ep" --cacert="$__cacert" --cert="$__cert" --key="$__key" endpoint health >/dev/null 2>&1; then
         k8s_check_ok "etcd 健康"
@@ -136,7 +136,7 @@ upgrade_precheck() {
 # upgrade_check_certs —— 证书到期提醒（复用检查记账）
 upgrade_check_certs() {
   local __pki="" __f="" __left="" __warn_days=""
-  __pki=$(k8s_conf KUBEADM_PKI_DIR "/etc/kubernetes/pki")
+  __pki=$(k8s_conf_dd KUBEADM_PKI_DIR "/var/lib/rancher/k3s/server/tls" "/etc/kubernetes/pki")
   __warn_days=$(k8s_conf HEALTH_CERT_WARN_DAYS "30")
 
   if [ ! -d "$__pki" ]; then
@@ -164,6 +164,33 @@ upgrade_check_certs() {
 upgrade_plan() {
   local __to=${1:-} __cur=""
   __cur=$(k8s_kubectl version -o yaml 2>/dev/null | awk '/serverVersion:/{f=1} f&&/gitVersion:/{print $2; exit}' | tr -d '"')
+
+  if [ "$(k8s_distro)" = "k3s" ]; then
+    printf '%s\n' "# K3s 升级计划（离线）" \
+      "当前版本: ${__cur:-unknown}" \
+      "目标版本: ${__to:-（未指定，用 --to 填）}" \
+      "" \
+      "## 0. 前置" \
+      "  k8stoolbox upgrade precheck" \
+      "  k8stoolbox backup all            # 必须先有备份" \
+      "  # 分发离线包: k3s 二进制（或 install.sh）+ 目标版本镜像 tar" \
+      "" \
+      "## 1. 控制面（逐台）" \
+      "  # 换二进制: install -m755 k3s /usr/local/bin/k3s" \
+      "  systemctl stop k3s && install -m755 k3s /usr/local/bin/k3s && systemctl start k3s" \
+      "  kubectl drain <node> --ignore-daemonsets --delete-emptydir-data" \
+      "  kubectl uncordon <node>" \
+      "" \
+      "## 2. 工作节点（逐台，配合 PDB）" \
+      "  kubectl drain <node> --ignore-daemonsets --delete-emptydir-data" \
+      "  # 换 k3s 二进制后重启: systemctl restart k3s" \
+      "  kubectl uncordon <node>" \
+      "" \
+      "## 3. 收尾" \
+      "  k8stoolbox health all" \
+      "  k8stoolbox upgrade status"
+    return 0
+  fi
 
   printf '%s\n' "# K8s 升级计划（离线）" \
     "当前版本: ${__cur:-unknown}" \
@@ -201,6 +228,14 @@ upgrade_apply() {
   if [ -z "$__to" ]; then
     log_error "必须指定目标版本: --to v1.xx.y"
     return "$SK_USAGE"
+  fi
+  if [ "$(k8s_distro)" = "k3s" ]; then
+    log_error "k3s 环境没有 kubeadm，upgrade apply 不适用；k3s 升级步骤："
+    log_error "  1) systemctl stop k3s（控制面逐台）"
+    log_error "  2) install -m755 k3s /usr/local/bin/k3s（离线包里的目标版本二进制）"
+    log_error "  3) systemctl start k3s，kubectl get nodes 确认 Ready 后再下一台"
+    log_error "  详细计划见: k8stoolbox upgrade plan --to $__to"
+    return "$SK_PRECOND"
   fi
   if ! os_has_cmd kubeadm; then
     log_error "本机没有 kubeadm（升级只在控制面节点执行）"

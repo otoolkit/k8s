@@ -72,26 +72,40 @@ restore_do_etcd() {
   fi
 
   __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-  __cacert=$(k8s_conf ETCD_CACERT "/etc/kubernetes/pki/etcd/ca.crt")
-  __cert=$(k8s_conf ETCD_CERT "/etc/kubernetes/pki/etcd/server.crt")
-  __key=$(k8s_conf ETCD_KEY "/etc/kubernetes/pki/etcd/server.key")
+  __cacert=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
+  __cert=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
+  __key=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
 
   log_info "快照: $__snap"
   log_info "恢复目标数据目录: $__data"
 
   if [ -z "$__apply" ]; then
     log_warn "演练模式（加 --apply 才执行）。恢复 etcd 需要按顺序："
-    printf '%s\n' \
-      "# 1) 停掉控制面（以 kubeadm 静态 Pod 为例）" \
-      "crictl stop \$(crictl ps -q --label io.kubernetes.pod.name=kube-apiserver-\$(hostname)) 2>/dev/null || true" \
-      "# 2) 校验并恢复快照到新目录" \
-      "etcdctl snapshot status $__snap" \
-      "etcdctl snapshot restore $__snap --data-dir=$__data \\" \
-      "  --endpoints=$__ep --cacert=$__cacert --cert=$__cert --key=$__key" \
-      "# 3) 换数据目录：备份旧 /var/lib/etcd 后把 restore 目录移过去" \
-      "mv /var/lib/etcd /var/lib/etcd.bak.\$(date +%Y%m%d%H%M%S) && mv $__data /var/lib/etcd" \
-      "# 4) 重启 kubelet 让静态 Pod 回来" \
-      "systemctl restart kubelet"
+    if [ "$(k8s_distro)" = "k3s" ]; then
+      printf '%s\n' \
+        "# 1) 停掉 k3s（k3s 内嵌 etcd，数据目录 /var/lib/rancher/k3s/server/db/etcd）" \
+        "systemctl stop k3s" \
+        "# 2) 校验并恢复快照到新目录" \
+        "etcdctl snapshot status $__snap" \
+        "etcdctl snapshot restore $__snap --data-dir=$__data \\" \
+        "  --endpoints=$__ep --cacert=$__cacert --cert=$__cert --key=$__key" \
+        "# 3) 换数据目录：备份旧 etcd 数据后把 restore 目录移过去" \
+        "mv /var/lib/rancher/k3s/server/db/etcd /var/lib/rancher/k3s/server/db/etcd.bak.\$(date +%Y%m%d%H%M%S) && mv $__data /var/lib/rancher/k3s/server/db/etcd" \
+        "# 4) 重启 k3s 让控制面回来" \
+        "systemctl start k3s"
+    else
+      printf '%s\n' \
+        "# 1) 停掉控制面（以 kubeadm 静态 Pod 为例）" \
+        "crictl stop \$(crictl ps -q --label io.kubernetes.pod.name=kube-apiserver-\$(hostname)) 2>/dev/null || true" \
+        "# 2) 校验并恢复快照到新目录" \
+        "etcdctl snapshot status $__snap" \
+        "etcdctl snapshot restore $__snap --data-dir=$__data \\" \
+        "  --endpoints=$__ep --cacert=$__cacert --cert=$__cert --key=$__key" \
+        "# 3) 换数据目录：备份旧 /var/lib/etcd 后把 restore 目录移过去" \
+        "mv /var/lib/etcd /var/lib/etcd.bak.\$(date +%Y%m%d%H%M%S) && mv $__data /var/lib/etcd" \
+        "# 4) 重启 kubelet 让静态 Pod 回来" \
+        "systemctl restart kubelet"
+    fi
     return 0
   fi
 

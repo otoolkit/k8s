@@ -25,6 +25,41 @@ k8s_conf() {
   printf '%s\n' "$__raw"
 }
 
+# k8s_distro —— 本机 Kubernetes 发行版：k3s | kubeadm | unknown。
+# 判定顺序：环境变量 K8S_DISTRO 显式覆盖 > 本机痕迹（结果缓存一次）。
+# k3s 与 kubeadm 的证书/etcd/kubeconfig 路径完全不同，发行版相关的
+# 默认值必须走 k8s_conf_dd，不能各自硬编码。
+k8s_distro() {
+  if [ -n "${K8S_DISTRO:-}" ]; then
+    printf '%s\n' "$K8S_DISTRO"
+    return 0
+  fi
+  if [ -n "${_k8tb_distro+x}" ]; then
+    printf '%s\n' "$_k8tb_distro"
+    return 0
+  fi
+  local __d=unknown
+  if [ -d /var/lib/rancher/k3s ] || [ -x /usr/local/bin/k3s ] || [ -x /usr/bin/k3s ]; then
+    __d=k3s
+  elif [ -d /etc/kubernetes ]; then
+    __d=kubeadm
+  fi
+  _k8tb_distro=$__d
+  printf '%s\n' "$__d"
+}
+
+# k8s_conf_dd KEY K3S_DEFAULT KUBEADM_DEFAULT —— 按发行版选默认值的配置读取。
+# 取值优先级不变（显式参数 > 环境变量 > 配置文件），只有“默认值”随发行版变。
+# unknown 保持 kubeadm 默认值，行为向后兼容。
+k8s_conf_dd() {
+  local __key=${1:-} __k3s=${2:-} __km=${3:-}
+  if [ "$(k8s_distro)" = "k3s" ]; then
+    k8s_conf "$__key" "$__k3s"
+  else
+    k8s_conf "$__key" "$__km"
+  fi
+}
+
 # k8s_context_args OUTVAR —— kubectl 需要的全局参数（--context / --kubeconfig）
 # 出参是一个按空格分隔的参数串；为空表示什么都不加。
 k8s_context_args() {
@@ -34,6 +69,12 @@ k8s_context_args() {
   fi
   __ctx=$(k8s_conf K8S_CONTEXT "")
   __cfg=$(k8s_conf KUBECONFIG "")
+  # k3s 主机根用户的 kubeconfig 固定在 /etc/rancher/k3s/k3s.yaml，
+  # 不会出现在 ~/.kube/config 里；未显式配置时自动发现，否则
+  # 在 k3s 节点上裸跑会误报“集群不可达”。
+  if [ -z "$__cfg" ] && [ "$(k8s_distro)" = "k3s" ] && [ -f /etc/rancher/k3s/k3s.yaml ]; then
+    __cfg=/etc/rancher/k3s/k3s.yaml
+  fi
   if [ -n "$__cfg" ]; then
     __res="--kubeconfig $__cfg"
   fi
