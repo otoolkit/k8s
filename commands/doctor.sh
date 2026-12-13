@@ -138,8 +138,6 @@ k8stoolbox doctor — 工具链与工程自检
 EOF
 }
 
-# cmd_doctor 已有；这里补 --json 支持
-# 在 cmd_doctor 的 cli_opt_init 后加 __json 选项
 
 # _k8s_doctor_json —— 机器可读自检结果
 _k8s_doctor_json() {
