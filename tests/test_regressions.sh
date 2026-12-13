@@ -21,6 +21,30 @@ assert_contains "$out" "未知动作" "health unknown action must log the error"
 # CASE: --json 分支同样 rc=2（同一处丢码，两条路径都要守）
 assert_exit_code 2 "$ENTRY" health nosuchsub --json
 
+# CASE: 用法错**优先于**环境前置条件 —— 没有 kubectl 的机器上也必须退 2
+#
+# ⚠️ 这条把「次序规则」钉成**机器无关**的断言：把 kubectl 从 PATH 里摘掉，
+# 再跑一次未知动作。原来的用例（直接跑 health nosuchsub）只在**没装 kubectl**
+# 的机器上才咬得住这条规则 —— CI 的 ubuntu runner 有 kubectl ⇒ 即便有人把
+# 前置条件挪回用法校验之前，它照样绿 ⇒ 缺陷能溜过 2/3 的平台。
+# macos-latest CI 实测过这个形态：runner 没装 kubectl ⇒ 退 3，断言当场红。
+_path_saved=$PATH
+_kubectl_bin=$(command -v kubectl 2>/dev/null || true)
+if [ -n "$_kubectl_bin" ]; then
+  _kubectl_dir=$(dirname "$_kubectl_bin")
+  _path_nokubectl=""
+  _ifs_saved=$IFS
+  IFS=:
+  for _p in $PATH; do
+    [ "$_p" = "$_kubectl_dir" ] && continue
+    _path_nokubectl="${_path_nokubectl:+${_path_nokubectl}:}${_p}"
+  done
+  IFS=$_ifs_saved
+  PATH=$_path_nokubectl
+fi
+assert_exit_code 2 "$ENTRY" health nosuchsub
+PATH=$_path_saved
+
 # ================= #2 --verbose =================
 
 # 用 stub kubectl：断言必须与「机器装没装 kubectl」无关
