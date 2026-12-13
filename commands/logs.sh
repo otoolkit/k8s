@@ -31,6 +31,13 @@ cmd_logs() {
       ;;
   esac
 
+  # 用法校验先于环境前置（issue#1 同族）：缺 --name 是用法错，
+  # 不能因为本机没装 kubectl 就退化成 rc=3
+  if [ "$__action" = "pod" ] && [ -z "$__name" ]; then
+    log_error "用法: k8stoolbox logs pod --name <pod> [-n NS]"
+    return "$SK_USAGE"
+  fi
+
   if ! k8s_need_tools kubectl; then
     return "$SK_PRECOND"
   fi
