@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K8sToolbox — 离线可用的 K8s 运维工具箱</title>
+<meta name="description" content="离线可用、可交互、可扩展的 Kubernetes 运维工具箱：备份、恢复、升级、部署、健康巡检、日志排障、清理、空间分析、现场打包。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧰</text></svg>">
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --bg3: #1c2128;
+    --fg: #e6edf3; --fg2: #9198a1; --fg3: #6e7681;
+    --accent: #3fb950; --accent2: #58a6ff; --warn: #d29922; --danger: #f85149;
+    --border: #30363d; --code: #0d1117;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--fg); line-height: 1.6;
+  }
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, .mono {
+    font-family: "SF Mono", Menlo, Monaco, "Cascadia Code", monospace;
+  }
+  code {
+    background: var(--bg3); padding: 2px 6px; border-radius: 6px;
+    font-size: 0.9em; color: #7ee787;
+  }
+  pre {
+    background: var(--code); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; overflow-x: auto;
+    font-size: 13.5px; line-height: 1.7; color: #c9d1d9;
+  }
+  pre .c { color: #8b949e; }
+  pre .g { color: #3fb950; }
+  pre .b { color: #58a6ff; }
+  pre .y { color: #d29922; }
+
+  .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- Nav ---- */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(13,17,23,.85); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1080px; margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { font-weight: 700; font-size: 17px; color: var(--fg); display: flex; align-items: center; gap: 8px; }
+  .logo span { font-size: 20px; }
+  .nav-links { display: flex; gap: 22px; font-size: 14px; }
+  .nav-links a { color: var(--fg2); }
+  .nav-links a:hover { color: var(--fg); text-decoration: none; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--bg2); color: var(--fg);
+    transition: all .15s;
+  }
+  .btn:hover { background: var(--bg3); text-decoration: none; }
+  .btn-primary { background: #238636; border-color: #2ea043; color: #fff; }
+  .btn-primary:hover { background: #2ea043; }
+
+  /* ---- Hero ---- */
+  .hero { padding: 72px 0 48px; text-align: center; }
+  .hero h1 {
+    font-size: clamp(32px, 5vw, 52px); font-weight: 800;
+    letter-spacing: -0.02em; margin-bottom: 16px;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(135deg, #3fb950, #58a6ff, #bc8cff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p { font-size: 18px; color: var(--fg2); max-width: 640px; margin: 0 auto 32px; }
+  .hero-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 28px; }
+  .badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 40px; }
+  .badge {
+    font-size: 12px; padding: 4px 12px; border-radius: 20px;
+    background: var(--bg2); border: 1px solid var(--border); color: var(--fg2);
+  }
+  .badge b { color: var(--fg); font-weight: 600; }
+
+  /* ---- Screenshot frame ---- */
+  .shot {
+    border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 40px rgba(0,0,0,.45);
+    margin: 0 auto; max-width: 100%;
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot-cap { text-align: center; font-size: 13px; color: var(--fg3); margin-top: 10px; }
+
+  /* ---- Sections ---- */
+  section { padding: 56px 0; }
+  .sec-title {
+    font-size: 28px; font-weight: 700; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sec-sub { color: var(--fg2); margin-bottom: 36px; font-size: 15px; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px;
+  }
+  .card h3 { font-size: 16px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .card p { font-size: 14px; color: var(--fg2); }
+  .card .icon { font-size: 22px; }
+
+  /* ---- Feature highlight ---- */
+  .feat-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 40px;
+    align-items: center; margin-bottom: 56px;
+  }
+  .feat-row.reverse .feat-text { order: 2; }
+  .feat-row h3 { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
+  .feat-row p { color: var(--fg2); font-size: 15px; margin-bottom: 14px; }
+  .feat-list { list-style: none; }
+  .feat-list li {
+    padding: 6px 0; font-size: 14.5px; color: var(--fg2);
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .feat-list li::before { content: "✓"; color: var(--accent); font-weight: 700; flex-shrink: 0; }
+
+  /* ---- Commands table ---- */
+  .cmd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cmd-table th {
+    text-align: left; padding: 10px 14px; background: var(--bg3);
+    color: var(--fg2); font-weight: 600; border-bottom: 1px solid var(--border);
+  }
+  .cmd-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .cmd-table tr:hover td { background: var(--bg2); }
+  .cmd-table code { font-size: 13px; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 10px; font-weight: 600;
+  }
+  .tag-low { background: #1f3d2a; color: #3fb950; }
+  .tag-mid { background: #3d3319; color: #d29922; }
+  .tag-high { background: #3d1a1a; color: #f85149; }
+
+  /* ---- Install ---- */
+  .install-steps { counter-reset: step; }
+  .step {
+    display: flex; gap: 18px; margin-bottom: 28px;
+  }
+  .step-num {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent); color: #000; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .step-body { flex: 1; }
+  .step-body h4 { font-size: 15px; margin-bottom: 6px; }
+  .step-body p { font-size: 14px; color: var(--fg2); margin-bottom: 10px; }
+
+  /* ---- Architecture ---- */
+  .arch {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px; font-family: monospace;
+    font-size: 13.5px; line-height: 1.9; color: #c9d1d9;
+    overflow-x: auto;
+  }
+  .arch .layer { color: #58a6ff; }
+  .arch .note { color: #8b949e; }
+
+  /* ---- Footer ---- */
+  footer {
+    border-top: 1px solid var(--border); padding: 36px 0;
+    text-align: center; color: var(--fg3); font-size: 13px;
+  }
+  footer a { color: var(--fg2); }
+
+  @media (max-width: 768px) {
+    .feat-row { grid-template-columns: 1fr; }
+    .feat-row.reverse .feat-text { order: 0; }
+    .nav-links { display: none; }
+    .hero { padding: 48px 0 32px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="logo"><span>🧰</span> K8sToolbox</div>
+    <div class="nav-links">
+      <a href="#features">特性</a>
+      <a href="#quickstart">快速开始</a>
+      <a href="#commands">命令</a>
+      <a href="#extend">扩展</a>
+      <a href="#arch">架构</a>
+      <a href="https://github.com/yi-nology/k8stoolbox">GitHub</a>
+    </div>
+    <a class="btn btn-primary" href="https://github.com/yi-nology/k8stoolbox">⭐ Star</a>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1><span class="grad">K8sToolbox</span></h1>
+    <p>离线可用、可交互、可扩展的 Kubernetes 运维工具箱。<br>
+      备份 · 升级 · 部署 · 巡检 · 排障 · 清理 · 打包，一套 shell 全覆盖。</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#quickstart">快速开始</a>
+      <a class="btn" href="https://github.com/yi-nology/k8stoolbox">View on GitHub</a>
+      <a class="btn" href="#extend">做扩展 →</a>
+    </div>
+    <div class="badges">
+      <span class="badge">Bash <b>3.2+</b>（macOS 自带可跑）</span>
+      <span class="badge">完全 <b>离线</b></span>
+      <span class="badge">可 <b>嵌入</b> 其他工程</span>
+      <span class="badge">基于 <b>shellkit</b></span>
+      <span class="badge">API <b>v1</b></span>
+    </div>
+    <div class="shot">
+      <img src="images/01-help.png" alt="k8stoolbox --help 命令总览" loading="lazy">
+    </div>
+    <div class="shot-cap">17 个子命令，覆盖运维全流程</div>
+  </div>
+
+  <!-- Features -->
+  <section id="features">
+    <h2 class="sec-title">🎯 三个入口，一种工具箱</h2>
+    <p class="sec-sub">脚本里直接执行、终端里交互向导、别的工程里当基础库——同一套能力。</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3><span class="icon">⌨️</span> 直接执行</h3>
+        <p>每个子命令都是独立的 CLI，退出码语义固定（0/1/2/3/5），可接 cron、CI、告警。</p>
+        <pre style="margin-top:12px"><code>k8stoolbox health all
+k8stoolbox backup all
+k8stoolbox clean pods --apply</code></pre>
+      </div>
+      <div class="card">
+        <h3><span class="icon">🗂️</span> 交互式菜单</h3>
+        <p>无参数启动，分组导航 → 命令页 → 参数向导 → 风险确认。高危操作默认拒绝。</p>
+        <pre style="margin-top:12px"><code>k8stoolbox
+<span class="c"># 1) 备份与恢复   2 条
+# 2) 升级与部署   2 条
+# 3) 健康与排障   3 条
+# ...</span></code></pre>
+      </div>
+      <div class="card">
+        <h3><span class="icon">🔌</span> 可扩展</h3>
+        <p>丢一个 .sh 进扩展目录，命令自动进帮助、补全、菜单。与内置同权。</p>
+        <pre style="margin-top:12px"><code>k8stoolbox extend new mytool
+k8stoolbox extend list</code></pre>
+      </div>
+    </div>
+
+    <div style="margin-top:48px" class="feat-row">
+      <div class="feat-text">
+        <h3>🏥 健康巡检，只读安全</h3>
+        <p>固定检查清单：节点、Pod、PVC、证书、事件、配额、控制面。退出码区分「可接受」与「需处理」。</p>
+        <ul class="feat-list">
+          <li>退出码 0=无故障（可有告警），1=有 FAIL，可直接进 cron</li>
+          <li><code>--json</code> 出机器可读汇总，stdout 只有一行 JSON</li>
+          <li>阈值全部可配（CPU/内存/磁盘/配额/证书天数）</li>
+          <li>实测抓到过 NotReady 节点、22 个调度失败 Pod、10 个 Released PV</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><img src="images/02-health-rpi.png" alt="健康巡检实测" loading="lazy"></div>
+        <div class="shot-cap">对 7 节点真机集群的实测巡检</div>
+      </div>
+    </div>
+
+    <div class="feat-row reverse">
+      <div class="feat-text">
+        <h3>📦 备份 / 恢复 / 打包</h3>
+        <p>etcd 快照、全量资源 YAML、kubeconfig 与 PKI——产物自带 SHA256SUMS，可验可搬。</p>
+        <ul class="feat-list">
+          <li><code>backup all</code> 一键全量，<code>backup verify</code> 校验完整性</li>
+          <li><code>restore</code> 默认演练，<code>--apply</code> 才动手</li>
+          <li><code>collect bundle</code> 打包巡检+日志+空间+环境成一个 tar.gz</li>
+          <li>产物可直接拷离线环境</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><img src="images/04-backup.png" alt="备份与校验" loading="lazy"></div>
+        <div class="shot-cap">资源导出 + SHA256 校验</div>
+      </div>
+    </div>
+
+    <div class="feat-row">
+      <div class="feat-text">
+        <h3>🔍 排障取材，一键打包</h3>
+        <p>出事时不用一条条敲命令：describe、日志、事件、网络、控制面全收进一个目录。</p>
+        <ul class="feat-list">
+          <li><code>diag pod</code> — 异常 Pod 的 describe + 当前/previous 日志</li>
+          <li><code>logs collect</code> — 全集群 Pod 日志（实测 123 个）</li>
+          <li><code>diag network</code> — Service/Endpoints/DNS/Ingress</li>
+          <li><code>collect bundle</code> — 444K 现场包，可直接发给同事</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><img src="images/05-doctor.png" alt="doctor 自检" loading="lazy"></div>
+        <div class="shot-cap">doctor 工具链自检</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick start -->
+  <section id="quickstart" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+    <h2 class="sec-title">🚀 快速开始</h2>
+    <p class="sec-sub">三步上手。库随工程走，不需要先装 shellkit。</p>
+
+    <div class="install-steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h4>克隆</h4>
+          <p>vendor/shellkit 已随仓库带上，克隆即可用。</p>
+          <pre><code>git clone https://github.com/yi-nology/k8stoolbox.git
+cd k8stoolbox</code></pre>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h4>自检</h4>
+          <p>doctor 会告诉你哪些能力可用、哪些因缺工具会跳过。</p>
+          <pre><code>./bin/k8stoolbox doctor</code></pre>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h4>开跑</h4>
+          <p>无参数进交互菜单，或直接指定子命令。</p>
+          <pre><code>./bin/k8stoolbox              <span class="c"># 交互式</span>
+./bin/k8stoolbox health all   <span class="c"># 直接执行</span>
+./bin/k8stoolbox cheat        <span class="c"># 离线速查卡</span></code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:28px">
+      <pre><code><span class="c"># 配置（可选）</span>
+cp config.example config
+<span class="c"># BACKUP_DIR=/var/backups/k8stoolbox
+# KUBECONFIG=/etc/kubernetes/admin.conf</span>
+
+<span class="c"># 软链进 PATH</span>
+ln -s "$PWD/bin/k8stoolbox" ~/.local/bin/k8stoolbox</code></pre>
+    </div>
+  </section>
+
+  <!-- Commands -->
+  <section id="commands">
+    <h2 class="sec-title">📋 命令一览</h2>
+    <p class="sec-sub">17 个子命令，按运维场景分组。风险等级驱动交互式确认策略。</p>
+
+    <table class="cmd-table">
+      <thead>
+        <tr><th>组</th><th>命令</th><th>作用</th><th>风险</th></tr>
+      </thead>
+      <tbody>
+        <tr><td rowspan="2">备份与恢复</td>
+          <td><code>backup</code></td><td>备份集群数据（etcd / 资源 / 配置 / list / verify）</td>
+          <td><span class="tag tag-mid">medium</span></td></tr>
+        <tr>
+          <td><code>restore</code></td><td>从备份恢复（默认演练，<code>--apply</code> 才动手）</td>
+          <td><span class="tag tag-high">high</span></td></tr>
+
+        <tr><td rowspan="2">升级与部署</td>
+          <td><code>upgrade</code></td><td>升级 precheck / plan / backup / apply / status</td>
+          <td><span class="tag tag-high">high</span></td></tr>
+        <tr>
+          <td><code>deploy</code></td><td>离线部署 preflight / init / join / addon / app</td>
+          <td><span class="tag tag-high">high</span></td></tr>
+
+        <tr><td rowspan="3">健康与排障</td>
+          <td><code>health</code></td><td>健康巡检（只读），支持 <code>--json</code></td>
+          <td><span class="tag tag-low">low</span></td></tr>
+        <tr>
+          <td><code>diag</code></td><td>排障取材（pod / node / network / api）</td>
+          <td><span class="tag tag-low">low</span></td></tr>
+        <tr>
+          <td><code>logs</code></td><td>日志收集（collect / pod / events / node）</td>
+          <td><span class="tag tag-low">low</span></td></tr>
+
+        <tr><td rowspan="2">清理与空间</td>
+          <td><code>clean</code></td><td>清理无用对象（pods / jobs / images / logs）</td>
+          <td><span class="tag tag-high">high</span></td></tr>
+        <tr>
+          <td><code>space</code></td><td>空间用量 report / analyze</td>
+          <td><span class="tag tag-low">low</span></td></tr>
+
+        <tr><td rowspan="4">收集与工具</td>
+          <td><code>collect</code></td><td>打包运维现场（巡检+日志+空间+备份索引）</td>
+          <td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>cheat</code></td><td>离线命令速查卡</td><td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>doctor</code></td><td>工具链与工程自检</td><td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>version</code></td><td>版本信息</td><td><span class="tag tag-low">low</span></td></tr>
+
+        <tr><td rowspan="4">扩展与基础</td>
+          <td><code>extend</code></td><td>扩展管理（list / path / new / doc）</td>
+          <td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>embed</code></td><td>嵌出基础库到别的工程（to DIR | api）</td><td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>api</code></td><td>打印公开 API 文档</td><td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>hello</code></td><td>示例扩展（随 ext/ 加载）</td><td><span class="tag tag-low">low</span></td></tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top:32px" class="shot">
+      <img src="images/03-interactive.png" alt="交互式菜单" loading="lazy">
+    </div>
+    <div class="shot-cap">交互式菜单：分组导航 + 风险确认</div>
+  </section>
+
+  <!-- Extend / Embed -->
+  <section id="extend" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+    <h2 class="sec-title">🔌 扩展与嵌入</h2>
+    <p class="sec-sub">给别人留钩子：扩展是二等公民待遇，嵌入是当基础库用。</p>
+
+    <div class="feat-row">
+      <div class="feat-text">
+        <h3>写一个扩展</h3>
+        <p>放一个 <code>.sh</code> 进扩展目录，自动加载。用 <code>k8tb_cmd</code> 注册，元数据驱动菜单与 doctor。</p>
+        <pre><code><span class="c"># ~/.k8stoolbox/ext/mytool.sh</span>
+cmd_mytool() {
+  cli_opt_init; cli_opt __who --who -w 1
+  cli_opts "$@" || return $?
+  printf 'hello %s\n' "${__who:-world}"
+  return "$SK_OK"
+}
+k8tb_cmd mytool "描述" "mytool [--who NAME]" \
+  --group "其它" --requires "kubectl" --risk low</code></pre>
+        <p style="margin-top:12px">
+          查找顺序：<code>$K8TB_HOME/ext</code> → <code>$K8TB_EXT_DIR</code> → <code>~/.k8stoolbox/ext</code>
+        </p>
+      </div>
+      <div>
+        <div class="shot"><img src="images/06-extend-api.png" alt="扩展与 API" loading="lazy"></div>
+        <div class="shot-cap">extend list + 公开 API</div>
+      </div>
+    </div>
+
+    <div class="feat-row reverse">
+      <div class="feat-text">
+        <h3>嵌入到你的工程</h3>
+        <p>一行 source 就能用上全部基础能力（kubectl 包装、巡检记账、配置、原子写）。</p>
+        <pre><code>k8stoolbox embed to /path/to/your-project
+
+<span class="c"># 对方工程里：</span>
+. vendor/k8stoolbox/lib/bootstrap.sh
+k8s_need_kubectl || exit $?
+k8s_kubectl get nodes</code></pre>
+        <p style="margin-top:12px">拷过去的是能力层（lib + shellkit + API.md），不含命令与界面——对方自己长。</p>
+      </div>
+      <div>
+        <div class="arch">
+<span class="layer">vendor/shellkit</span>   <span class="note">通用 Bash 能力</span>
+      ↑
+<span class="layer">lib/bootstrap.sh</span>  <span class="note">★ 基础层入口（引用的就是这层）</span>
+  ├─ <span class="layer">lib/k8s.sh</span>        <span class="note">K8s 领域 API</span>
+  └─ <span class="layer">lib/registry.sh</span>   <span class="note">命令元数据</span>
+      ↑
+<span class="layer">lib/app.sh</span>        <span class="note">装配：命令 + 扩展发现</span>
+<span class="layer">lib/interactive.sh</span> <span class="note">交互前端</span>
+      ↑
+<span class="layer">bin/k8stoolbox</span>     <span class="note">直接执行 / 交互 / embed</span>
+<span class="layer">commands/*.sh</span>      <span class="note">内置命令</span>
+<span class="layer">ext/*.sh</span>           <span class="note">扩展（自动发现）</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture -->
+  <section id="arch">
+    <h2 class="sec-title">🏗️ 架构</h2>
+    <p class="sec-sub">四层，每层只认下一层的接口。稳定性边界清晰：<code>k8s_*</code> / <code>k8tb_*</code> 是公开 API，破坏性改动升 <code>K8TB_API_VERSION</code>。</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>🛡️ 硬约定（测试有守卫）</h3>
+        <p>stdout 只给数据，日志走 stderr；出参用 printf -v；写文件原子；Bash 3.2 兼容。违反会被 <code>test_guards.sh</code> 拦下。</p>
+      </div>
+      <div class="card">
+        <h3>🔢 退出码是接口</h3>
+        <p>0 成功 / 1 有故障 / 2 用法错 / 3 前置不满足 / 5 校验失败。巡检命令 0=可接受、1=需处理，可直接进 cron。</p>
+      </div>
+      <div class="card">
+        <h3>📦 离线优先</h3>
+        <p>不访问外网。只用本机 kubectl / etcdctl / kubeadm / crictl。缺工具明确跳过并告警，不静默降级。</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <p>K8sToolbox · <a href="https://github.com/yi-nology/k8stoolbox">GitHub</a> ·
+      基于 <a href="https://github.com/yi-nology/shellkit">shellkit</a> ·
+      <a href="https://github.com/yi-nology">yi-nology</a></p>
+    <p style="margin-top:8px">把复杂运维变简单</p>
+  </div>
+</footer>
+
+</body>
+</html>
