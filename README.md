@@ -13,6 +13,22 @@
 面向没有外网的机房与堡垒机环境。用 [shellkit](https://github.com/yi-nology/shellkit) 装配：
 日志走 stderr、失败有固定退出码、写文件原子、Bash 3.2+ 兼容（macOS 自带 bash 直接跑）。
 
+## 安装（一键）
+
+```bash
+# 在线：拉最新 Release，校验 SHA256 后装到 ~/.local/share/k8stoolbox
+curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash
+
+# 离线：克隆/拷贝仓库后本地装（不联网）
+./install.sh
+
+# 卸载
+./install.sh --uninstall --yes
+```
+
+软链默认落在 `~/.local/bin/k8stoolbox`；`--prefix` / `--link-dir` 可改位置；
+已有 `config` 不会被覆盖。装完自检：`k8stoolbox doctor`。
+
 ## 三种用法
 
 ```bash

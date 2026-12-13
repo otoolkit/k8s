@@ -3,6 +3,12 @@
 > 离线可用的 Kubernetes 运维工具箱（Bash 3.2+，基于 shellkit）。覆盖备份/恢复、升级、部署、健康巡检、日志排障、清理、空间分析、现场打包、扩展与嵌入。
 > 本地入口 `./bin/k8stoolbox`；本文件的本地副本 `./bin/k8stoolbox llms`；站点 https://yi-nology.github.io/k8stoolbox/ ；源码 https://github.com/yi-nology/k8stoolbox
 
+## 安装
+
+- 在线一键：`curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash`
+- 离线：克隆仓库后 `./install.sh`（`--prefix`/`--link-dir` 可选，`--uninstall` 卸载）
+- 免安装直接跑：仓库里 `./bin/k8stoolbox`（vendor 随工程走，无需安装）
+
 ## 给 AI 使用者的核心约定（先读这段）
 
 - **退出码即接口**：`0` 成功（巡检命令=无故障，可有告警）；`1` 一般错误（巡检命令=有 FAIL 项）；`2` 用法错；`3` 前置不满足（缺 kubectl、集群不可达、非 TTY）；`4` 网络失败；`5` 校验失败（SHA256 不匹配）。

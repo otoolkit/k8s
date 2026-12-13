@@ -449,14 +449,26 @@ k8stoolbox extend list</code></pre>
       <div class="step">
         <div class="step-num">1</div>
         <div class="step-body">
-          <h4>克隆</h4>
+          <h4>一键安装（或克隆）</h4>
+          <pre><code><span class="c"># 在线：装到 ~/.local/share，软链进 ~/.local/bin</span>
+curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash
+<span class="c"># 离线：克隆后本地装</span>
+git clone https://github.com/yi-nology/k8stoolbox.git
+cd k8stoolbox && ./install.sh</code></pre>
+          <p style="margin-top:10px">已有 config 不会被覆盖；<code>./install.sh --uninstall</code> 卸载。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h4>克隆（不安装直接用）</h4>
           <p>vendor/shellkit 已随仓库带上，克隆即可用。</p>
           <pre><code>git clone https://github.com/yi-nology/k8stoolbox.git
 cd k8stoolbox</code></pre>
         </div>
       </div>
       <div class="step">
-        <div class="step-num">2</div>
+        <div class="step-num">3</div>
         <div class="step-body">
           <h4>自检</h4>
           <p>doctor 会告诉你哪些能力可用、哪些因缺工具会跳过。</p>
@@ -464,7 +476,7 @@ cd k8stoolbox</code></pre>
         </div>
       </div>
       <div class="step">
-        <div class="step-num">3</div>
+        <div class="step-num">4</div>
         <div class="step-body">
           <h4>开跑</h4>
           <p>无参数进交互菜单，或直接指定子命令。</p>

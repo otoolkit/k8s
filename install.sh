@@ -117,7 +117,7 @@ fetch() {
 
 # ---------- 卸载 ----------
 if [ "$DO_UNINSTALL" -eq 1 ]; then
-  confirm "卸载 ${NAME}（删除 $LINK_DIR/$NAME 与 $PREFIX）?" || {
+  confirm "卸载 ${NAME}（删除 $LINK_DIR/$NAME 与 ${PREFIX}）?" || {
     echo "已取消" >&2
     exit 1
   }
@@ -134,14 +134,25 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
 fi
 
 # ---------- 安装 ----------
+# STAGE        = 源码树位置（本地仓库或解包结果）——只读，绝不能进清理逻辑
+# DOWNLOAD_DIR = 在线下载的临时目录——退出时唯一允许删除的路径
+# （历史教训：曾把本地仓库赋给 STAGE 并在 trap 里 rm，直接删掉了整个工程）
 STAGE=""
+DOWNLOAD_DIR=""
 cleanup() {
-  [ -n "$STAGE" ] && rm -rf "$STAGE"
+  if [ -n "${DOWNLOAD_DIR:-}" ] && [ -d "$DOWNLOAD_DIR" ]; then
+    # 双保险：疑似源码目录（有 .git 或 bin/）一律不删
+    if [ -e "$DOWNLOAD_DIR/.git" ] || [ -e "$DOWNLOAD_DIR/bin" ]; then
+      echo "install.sh: 拒绝清理疑似源码目录: $DOWNLOAD_DIR" >&2
+      return 0
+    fi
+    rm -rf "$DOWNLOAD_DIR"
+  fi
 }
 trap cleanup EXIT
 
 if [ -n "$SRC_DIR" ]; then
-  echo "==> 从本地仓库安装: $SRC_DIR（离线）"
+  echo "==> 从本地仓库安装: ${SRC_DIR}（离线）"
   STAGE=$SRC_DIR
 else
   echo "==> 在线安装: 拉取 ${REPO} 最新 Release"
@@ -154,7 +165,8 @@ else
     exit 3
   fi
 
-  STAGE=$(mktemp -d "${TMPDIR:-/tmp}/k8stoolbox-install.XXXXXX")
+  DOWNLOAD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/k8stoolbox-install.XXXXXX")
+  STAGE=$DOWNLOAD_DIR
 
   # 最新 release：解析 API 拿 tag 与 tar 包/校验和 URL
   _api=$(mktemp "${TMPDIR:-/tmp}/k8stoolbox-api.XXXXXX")
@@ -188,7 +200,7 @@ else
     exit 3
   }
   if [ "$_want" != "$_got" ]; then
-    echo "install.sh: SHA256 校验失败（期望 $_want，实际 $_got）" >&2
+    echo "install.sh: SHA256 校验失败（期望 ${_want}，实际 ${_got}）" >&2
     exit 5
   fi
   echo "    SHA256 校验通过"
@@ -222,11 +234,15 @@ mkdir -p "$PREFIX"
 rm -rf "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/commands" "$PREFIX/ext" \
   "$PREFIX/plugins" "$PREFIX/vendor" "$PREFIX/tests" "$PREFIX/docs"
 for _d in bin lib commands ext plugins vendor tests docs; do
-  [ -d "$STAGE/$_d" ] && cp -R "$STAGE/$_d" "$PREFIX/"
+  if [ -d "$STAGE/$_d" ]; then
+    cp -R "$STAGE/$_d" "$PREFIX/"
+  fi
 done
 for _f in Makefile README.md AGENTS.md VERSION config.example \
   .shellcheckrc .shellkit-manifest; do
-  [ -f "$STAGE/$_f" ] && cp "$STAGE/$_f" "$PREFIX/"
+  if [ -f "$STAGE/$_f" ]; then
+    cp "$STAGE/$_f" "$PREFIX/"
+  fi
 done
 chmod +x "$PREFIX/bin/$NAME" 2>/dev/null || true
 
@@ -238,7 +254,12 @@ fi
 
 echo "==> 软链 $LINK_DIR/$NAME"
 mkdir -p "$LINK_DIR"
-ln -sfn "$PREFIX/bin/$NAME" "$LINK_DIR/$NAME"
+# link-dir 在 prefix 里面时，链接目标就是链接本身 → 跳过（二进制已就位）
+if [ "$(cd "$(dirname "$LINK_DIR/$NAME")" && pwd)/$(basename "$LINK_DIR/$NAME")" = "$PREFIX/bin/$NAME" ]; then
+  echo "    跳过（$LINK_DIR 已在安装目录内，二进制已就位）"
+else
+  ln -sfn "$PREFIX/bin/$NAME" "$LINK_DIR/$NAME"
+fi
 
 # PATH 提示
 case ":$PATH:" in
