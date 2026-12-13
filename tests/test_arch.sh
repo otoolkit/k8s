@@ -42,10 +42,16 @@ assert_eq "2" "$?" "duplicate registration is rejected"
 bash -c ". '$TEST_ROOT/lib/bootstrap.sh' 2>/dev/null; . '$TEST_ROOT/lib/app.sh' 2>/dev/null
   k8tb_cmd_ready cheat" >/dev/null 2>&1
 assert_eq "0" "$?" "cheat has no deps and is ready"
-bash -c ". '$TEST_ROOT/lib/bootstrap.sh' 2>/dev/null; . '$TEST_ROOT/lib/app.sh' 2>/dev/null
-  k8tb_cmd_ready health" >/dev/null 2>&1
-rc=$?
-assert_eq "0" "$rc" "health is ready when kubectl exists"
+# health 依赖 kubectl：装了就该 ready，没装就该报缺
+if command -v kubectl >/dev/null 2>&1; then
+  bash -c ". '$TEST_ROOT/lib/bootstrap.sh' 2>/dev/null; . '$TEST_ROOT/lib/app.sh' 2>/dev/null
+    k8tb_cmd_ready health" >/dev/null 2>&1
+  assert_eq "0" "$?" "health is ready when kubectl exists"
+else
+  bash -c ". '$TEST_ROOT/lib/bootstrap.sh' 2>/dev/null; . '$TEST_ROOT/lib/app.sh' 2>/dev/null
+    k8tb_cmd_ready health" >/dev/null 2>&1
+  assert_eq "3" "$?" "health reports missing kubectl when absent"
+fi
 
 # ---------- 扩展 ----------
 

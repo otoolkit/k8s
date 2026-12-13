@@ -41,9 +41,14 @@ cmd_backup() {
       ;;
   esac
 
-  if ! k8s_need_tools kubectl tar; then
-    return "$SK_PRECOND"
-  fi
+  # 只有需要连集群的动作才要求 kubectl；config/list/verify 本地就能跑
+  case "$__action" in
+    etcd | resources | all)
+      if ! k8s_need_tools kubectl tar; then
+        return "$SK_PRECOND"
+      fi
+      ;;
+  esac
 
   if [ -n "$__outdir" ]; then
     __dir="$__outdir"
