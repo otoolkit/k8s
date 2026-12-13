@@ -18,6 +18,16 @@ cmd_health() {
     conf_set K8S_NAMESPACE "$__ns" || true
   fi
 
+  # 用法校验先于环境前置（issue#1）：动作名写错不需要 kubectl 也该 rc=2，
+  # 否则在没装 kubectl 的机器（如 CI 的 macOS runner）上会退化成 rc=3
+  case "$__scope" in
+    all | nodes | pods | pvc | certs | events | quota | api) ;;
+    *)
+      k8s_suggest_action "$__scope" all nodes pods pvc certs events quota api
+      return "$SK_USAGE"
+      ;;
+  esac
+
   if ! k8s_need_tools kubectl; then
     return "$SK_PRECOND"
   fi

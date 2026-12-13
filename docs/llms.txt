@@ -25,11 +25,12 @@
 |---|---|---|---|
 | `backup` | `all` `etcd` `resources` `config` `list` `verify` `diff` `status` `preflight` `schedule` `prune` | `-o DIR` `-n NS` `-c CTX` | medium |
 | `restore` | `etcd` `resources` `config` | `-f DIR` `--apply` | high |
-| `export` | 轻量集群状态导出（YAML 清单） | `-n NS` `-o DIR` | low |
+| `export` | 集群状态导出（YAML 清单，适合 git 管理） | `-n NS` `-o DIR` | low |
 | `upgrade` | `precheck` `plan` `backup` `apply` `status` | `--to VER` | high |
 | `deploy` | `preflight` `init` `join` `addon` `app` | 见 `deploy -h` | high |
 | `health` | `all` `nodes` `pods` `pvc` `certs` `events` `quota` `api` | `--json` | low（只读） |
 | `watch` | `all` `nodes` `pods` `pvc` `events`（间隔巡检 + 变化告警） | `-i SEC` `-c N` `--json-lines` | low |
+| `audit` | `all` `rbac` `network` `pod` `secret` `node`（安全基线审计） | `-n NS` | low（只读） |
 | `diag` | `pod` `node` `network` `api` `all` | `--name` `-n NS` `-o DIR` | low |
 | `logs` | `collect` `pod` `events` `node` | `-n NS` `-o DIR` | low |
 | `audit` | `all` `rbac` `network` `pod` `secret` `node`（安全基线） | — | low |
