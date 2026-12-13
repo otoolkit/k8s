@@ -42,6 +42,16 @@ help_count=$("$ENTRY" --help | awk '/^Commands:/{f=1;next} /^Options:/{f=0} f &&
 llms_header=$(sed -n 's/^## 命令速览（\([0-9][0-9]*\) 个）$/\1/p' "$TEST_ROOT/docs/llms.txt")
 llms_rows=$(awk '/^## 命令速览/{f=1;next} /^## /{f=0} f && /^\| `/{c++} END{print c+0}' "$TEST_ROOT/docs/llms.txt")
 
+# 失配时先把两边清单打出来（CI 与本机命令数不一致时不用盲猜是哪两条）
+if [ "$help_count" != "$llms_header" ] || [ "$help_count" != "$llms_rows" ]; then
+  {
+    echo "debug: help_count=$help_count llms_header=$llms_header llms_rows=$llms_rows"
+    echo "debug: help command list:"
+    "$ENTRY" --help | awk '/^Commands:/{f=1;next} /^Options:/{f=0} f && /^  [a-z]/{print "  - "$1}'
+    echo "debug: SHELLKIT_LANG=$SHELLKIT_LANG HOME_EXT=$(ls "$HOME/.k8stoolbox/ext" 2>/dev/null | tr '\n' ' ')"
+  } >&2
+fi
+
 # CASE: llms.txt 速览标题数字 == --help 实际命令数
 assert_eq "$help_count" "$llms_header" "llms heading count must match --help"
 
