@@ -16,6 +16,15 @@
 APP_CONF="${APP_CONF:-$K8TB_HOME/config}"
 export APP_CONF
 
+# 保存入口处的 stderr 到 fd9，专供 --verbose 的 debug 日志（issue#2）：
+# 调用点常把 stderr 重定向（diag 的 >file 2>&1、探测的 >/dev/null 2>&1），
+# log_debug 跟着 fd2 走会被吞进产物文件或直接丢掉；fd9 只认入口的 stderr，
+# 调用点怎么重定向都影响不到它。fd9 已被占用时不抢（嵌入别的工程时由对方决定）。
+if [ -z "${K8TB_DEBUG_FD:-}" ] && ! { true >&9; } 2>/dev/null; then
+  exec 9>&2
+  K8TB_DEBUG_FD=9
+fi
+
 # app_conf_load —— 让后续 conf_get / conf_set 都落到 APP_CONF
 app_conf_load() {
   conf_init "$APP_CONF" || return $?

@@ -94,6 +94,14 @@ k8s_kubectl() {
     # shellcheck disable=SC2206
     __g_args=($__g)
   fi
+  # --verbose 时把每次 kubectl 调用打到**入口 stderr**（fd9，见 lib/app.sh）：
+  # 调用点的 2>/dev/null、>file 2>&1 只影响 fd2，既不会吞掉 debug、
+  # 也不会把 [DEBUG] 行写进 diag 的产物文件（issue#2）
+  if [ -n "${K8TB_DEBUG_FD:-}" ]; then
+    log_debug "kubectl${__g:+ $__g} $*" 2>&"$K8TB_DEBUG_FD"
+  else
+    log_debug "kubectl${__g:+ $__g} $*"
+  fi
   kubectl ${__g_args[@]+"${__g_args[@]}"} "$@"
 }
 
