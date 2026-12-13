@@ -19,16 +19,18 @@
 - **完全离线**：只用本机 `kubectl` / `etcdctl` / `kubeadm` / `crictl` / `openssl`。缺工具时明确报错不静默降级；先跑 `k8stoolbox doctor` 看哪些能力可用。
 - **子命令帮助**：`k8stoolbox <cmd> -h` 或 `k8stoolbox help <cmd>`（每个命令都有动作与选项的完整说明）；`k8stoolbox --help` 打印全部命令。
 
-## 命令速览（19 个）
+## 命令速览（21 个）
 
 | 命令 | 动作 | 关键选项 | 风险 |
 |---|---|---|---|
-| `backup` | `all` `etcd` `resources` `config` `list` `verify` | `-o DIR` `-n NS` `-c CTX` | medium |
+| `backup` | `all` `etcd` `resources` `config` `list` `verify` `diff` `status` `preflight` `schedule` `prune` | `-o DIR` `-n NS` `-c CTX` | medium |
 | `restore` | `etcd` `resources` `config` | `-f DIR` `--apply` | high |
+| `export` | 集群状态导出（YAML 清单，适合 git 管理） | `-n NS` `-o DIR` | low |
 | `upgrade` | `precheck` `plan` `backup` `apply` `status` | `--to VER` | high |
 | `deploy` | `preflight` `init` `join` `addon` `app` | 见 `deploy -h` | high |
 | `health` | `all` `nodes` `pods` `pvc` `certs` `events` `quota` `api` | `--json` | low（只读） |
 | `watch` | `all` `nodes` `pods` `pvc` `events`（间隔巡检 + 变化告警） | `-i SEC` `-c N` `--json-lines` | low |
+| `audit` | `all` `rbac` `network` `pod` `secret` `node`（安全基线审计） | `-n NS` | low（只读） |
 | `diag` | `pod` `node` `network` `api` `all` | `--name` `-n NS` `-o DIR` | low |
 | `logs` | `collect` `pod` `events` `node` | `-n NS` `-o DIR` | low |
 | `clean` | `pods` `jobs` `images` `logs` | `--apply` | high |
