@@ -21,4 +21,13 @@
 /qs-*.png
 /redesign-*.png
 /caption-*.png
+
+# 视觉迭代截图（v2/check/top 系列，根目录 QA 用，不进库）
+/hero-*.png
+/features-*.png
+/cmds-*.png
+/demos-*.png
+/audit-full.png
+/backtop-check.png
+/mobile-check.png
 /demos-check.png
