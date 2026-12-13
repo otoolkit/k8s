@@ -53,7 +53,7 @@ k8stoolbox backup verify /var/backups/...    # 校验 SHA256
 k8stoolbox restore resources --dir DIR --apply
 k8stoolbox restore etcd --dir DIR            # 默认只打印恢复步骤
 
-# 手工 etcd
+# 手工 etcd（kubeadm 路径；k3s 证书在 /var/lib/rancher/k3s/server/tls/etcd/）
 etcdctl --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
@@ -69,7 +69,7 @@ cheat_upgrade() {
 k8stoolbox upgrade precheck                  # 只读检查能不能升
 k8stoolbox upgrade plan --to v1.30.0         # 打印离线升级步骤
 k8stoolbox backup all                        # 升级前必须有备份
-k8stoolbox upgrade apply --to v1.30.0        # 控制面执行 kubeadm upgrade apply
+k8stoolbox upgrade apply --to v1.30.0        # 控制面执行升级（k3s 环境会拒绝并给对应指引）
 k8stoolbox upgrade status                    # 各节点 kubelet 版本对齐情况
 
 # 手工 kubeadm
@@ -78,6 +78,12 @@ kubeadm upgrade apply v1.30.0 --yes
 kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
 kubeadm upgrade node && systemctl restart kubelet
 kubectl uncordon <node>
+
+# 手工 k3s（换二进制 + 逐台重启，没有 kubeadm）
+systemctl stop k3s
+install -m755 k3s /usr/local/bin/k3s
+systemctl start k3s
+kubectl get nodes                              # Ready 后再下一台
 EOF
 }
 
@@ -93,6 +99,11 @@ k8stoolbox deploy join --token xxx --apply
 # 手工 kubeadm
 kubeadm init --pod-network-cidr 10.244.0.0/16 --upload-certs
 kubeadm token create --print-join-command
+
+# 手工 k3s（k3s 环境没有 kubeadm：server 初始化 / agent 加入）
+install -m755 k3s /usr/local/bin/k3s
+k3s server --token <加入token>
+k3s agent --server https://<控制面>:6443 --token <加入token>
 EOF
 }
 
