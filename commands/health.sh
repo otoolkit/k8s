@@ -18,15 +18,17 @@ cmd_health() {
     conf_set K8S_NAMESPACE "$__ns" || true
   fi
 
-  # 用法校验先于环境前置（issue#1）：动作名写错不需要 kubectl 也该 rc=2，
-  # 否则在没装 kubectl 的机器（如 CI 的 macOS runner）上会退化成 rc=3
-  case "$__scope" in
-    all | nodes | pods | pvc | certs | events | quota | api) ;;
-    *)
-      k8s_suggest_action "$__scope" all nodes pods pvc certs events quota api
-      return "$SK_USAGE"
-      ;;
-  esac
+  # ⚠️ 用法错（未知动作）必须**优先于环境前置条件**（issue#1 的另一半）：
+  # 「缺 kubectl」是环境问题、「未知动作」是用法问题 —— 两者都是非 0 退出，
+  # 但用户看到的那条消息必须指向真正要改的地方。
+  # 反证（macos-latest CI 实测）：runner 上没装 kubectl ⇒
+  #   health nosuchsub 先撞上 k8s_need_tools ⇒ 退 3（前置不满足），
+  #   断言「未知动作必须 rc=2」当场红；而 ubuntu runner 有 kubectl ⇒ 同一条
+  #   命令退 2 ⇒ 绿。⇒ 同一个缺陷在两个平台给出两个不同的退出码，
+  #   且都把用户的拼写错误报成了「你少装了 kubectl」。
+  if ! _k8s_health_scope_ok "$__scope"; then
+    return "$SK_USAGE"
+  fi
 
   if ! k8s_need_tools kubectl; then
     return "$SK_PRECOND"
@@ -60,6 +62,20 @@ cmd_health() {
   return "$__erc"
 }
 
+# _k8s_health_scope_ok SCOPE —— 作用域在册否（不在册 ⇒ 打印建议，返回非 0）
+#
+# ⚠️ 作用域清单的**唯一事实源**在这里。_k8s_health_dispatch 里那份 case 是
+# 「派发映射」，不是清单 —— 两处各写一份必然漂：只改这里不改派发 ⇒ 新作用域
+# 被判「未知动作」；只改派发不改这里 ⇒ 校验放行、派发兜底报错。
+# ⇒ 新增作用域必须两处一起改。
+_k8s_health_scope_ok() {
+  case "${1:-}" in
+    all | nodes | pods | pvc | certs | events | quota | api) return 0 ;;
+  esac
+  k8s_suggest_action "${1:-}" all nodes pods pvc certs events quota api
+  return 1
+}
+
 # _k8s_health_dispatch SCOPE —— 按范围跑检查项
 _k8s_health_dispatch() {
   local __scope=${1:-all}
@@ -81,7 +97,9 @@ _k8s_health_dispatch() {
     quota) health_quota || true ;;
     api) health_api || true ;;
     *)
-      k8s_suggest_action "${__scope}" all nodes pods pvc certs events quota api
+      # 兜底：cmd_health 已经先校验过作用域，正常走不到这里（⇒ 不会重复打印
+      # 「未知动作」）。留它是为了 dispatch 被直接调用时也不静默放过。
+      _k8s_health_scope_ok "$__scope" || true
       return "$SK_USAGE"
       ;;
   esac

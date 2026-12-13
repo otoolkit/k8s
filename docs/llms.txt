@@ -17,6 +17,7 @@
 - **交互菜单需要 TTY**：无参数启动在非 TTY 下返回 `3`。AI/脚本一律用子命令。
 - **配置优先级**：显式参数 > 环境变量 > `config` 文件 > 内置默认值。
 - **完全离线**：只用本机 `kubectl` / `etcdctl` / `kubeadm` / `crictl` / `openssl`。缺工具时明确报错不静默降级；先跑 `k8stoolbox doctor` 看哪些能力可用。
+- **用法错优先于环境前置条件**：动作名写错时一律退 `2`（哪怕机器上没装 `kubectl`），消息指向「动作名写错」而不是「你少装了 kubectl」。
 - **子命令帮助**：`k8stoolbox <cmd> -h` 或 `k8stoolbox help <cmd>`（每个命令都有动作与选项的完整说明）；`k8stoolbox --help` 打印全部命令。
 
 ## 命令速览（21 个）
