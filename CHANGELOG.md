@@ -2,6 +2,19 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.2] - 2026-12-13
+
+### Fixed
+- **用法错（未知动作）优先于环境前置条件**：作用域校验前移到 kubectl 前置条件之前
+  ⇒ 没装 kubectl 的机器上 `health nosuchsub` 也退 2（用法错）而不是 3（前置不满足），
+  消息指向「动作名写错」而不是「你少装了 kubectl」（macos-latest CI 实测过这个形态）。
+- **作用域清单收成单一事实源**（`_k8s_health_scope_ok`）：cmd_health 的前置校验与 dispatch
+  的兜底共用一份清单 ⇒ 新增作用域不会只改一处而让两边漂。
+
+### Added
+- **机器无关的回归用例**：把 kubectl 从 PATH 里摘掉再跑未知动作 ⇒ 这条次序规则在
+  任何平台都能复现（原先只有「没装 kubectl 的机器」才咬得住 ⇒ 缺陷能溜过有 kubectl 的平台）。
+
 ## [0.1.1] - 2026-12-13
 
 ### Added
