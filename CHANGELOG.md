@@ -1,0 +1,40 @@
+# Changelog
+
+本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
+
+## [0.1.1] - 2026-12-13
+
+### Added
+- 一键安装 `install.sh`（在线拉 Release + SHA256 校验 / 离线本地安装 / 卸载）
+- per-command `--help`（16 个子命令，含用法、动作、选项、示例、退出码）
+- `llms` 命令：打印 AI 参考文档（同 `docs/llms.txt`）
+- JSON 输出：`version` / `doctor` / `backup list` / `space report` / `upgrade precheck` / `health`
+- `.mimocode/skills/k8stoolbox/SKILL.md`：AI 调用指南
+- 错误建议：未知动作时用 `str_suggest` 提示「你是想输入 X 吗？」
+
+### Fixed
+- `install.sh` 软链循环（`--link-dir` 在 `--prefix` 内部时链接指向自己）
+- `install.sh` Bash 3.2 变量名问题（`$SRC_DIR` 后跟全角字符）
+- `install.sh` 毁灭性清理 bug（会误删源码目录）
+- 节点压力判定误报（`Ready=True` 被当成压力条件）
+- `clean pods` 过滤失效（表格显示 `Completed` vs phase `Succeeded`）
+- `health --json` stdout 被明细行污染
+- k3s 发行版适配（证书/etcd/kubeconfig 默认路径）
+
+## [0.1.0] - 2026-12-13
+
+### Added
+- 初始发布：17 个子命令
+  - 备份与恢复：`backup` / `restore`
+  - 升级与部署：`upgrade` / `deploy`
+  - 健康与排障：`health` / `diag` / `logs`
+  - 清理与空间：`clean` / `space`
+  - 收集与工具：`collect` / `cheat` / `doctor` / `version`
+  - 扩展与基础：`extend` / `embed` / `api` / `hello`（示例扩展）
+- 四层架构：`lib/bootstrap.sh`（基础层）→ `lib/k8s.sh` + `lib/registry.sh` → `lib/app.sh` + `lib/interactive.sh` → `bin/k8stoolbox`
+- 交互式菜单（分组导航、风险确认、非 TTY 拒绝）
+- 扩展机制（`ext/` 自动发现，与内置命令同权）
+- 基础库嵌入（`embed to DIR`）
+- GitHub Pages 使用网站 + 实测截图
+- GitHub Actions：CI（macOS + Ubuntu）/ Pages 部署 / Release 自动出包
+- Bash 3.2 兼容守卫测试
