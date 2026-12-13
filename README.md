@@ -1,5 +1,12 @@
 # k8stoolbox
 
+[![Pages](https://img.shields.io/badge/🌐-使用网站-yi--nology.github.io/k8stoolbox-3fb950)](https://yi-nology.github.io/k8stoolbox/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/yi-nology/k8stoolbox/blob/main/LICENSE)
+[![Bash](https://img.shields.io/badge/bash-3.2%2B-4EAA25)](https://github.com/yi-nology/shellkit)
+[![shellkit](https://img.shields.io/badge/built%20on-shellkit-8A8A8A)](https://github.com/yi-nology/shellkit)
+
+> **🌐 [使用网站](https://yi-nology.github.io/k8stoolbox/)** · 快速开始 · 截图 · 命令表 · 扩展指南
+
 离线可用、可交互、可扩展的 Kubernetes 运维工具箱 —— 也可以被别的工程**当基础库引用**。
 
 一套 shell 覆盖**备份、恢复、升级、部署、健康巡检、日志排障、清理、空间分析、现场打包**，
