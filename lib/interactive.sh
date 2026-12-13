@@ -32,9 +32,13 @@ k8tb_interactive() {
   while :; do
     _k8tb_banner
     _k8tb_menu_main
-    if ! ask_choice __choice "请选择" "$(_k8tb_main_choices)" "q" ""; then
+    # EOF/输入流关闭要透传非 0（issue#4）：shellkit 已打了 [ERROR]，
+    # 退出码就不能是 0——脚本要能分辨「用户按 q」和「输入流断了」。
+    __rc=0
+    ask_choice __choice "请选择" "$(_k8tb_main_choices)" "q" "" || __rc=$?
+    if [ "$__rc" -ne 0 ]; then
       printf '\n'
-      return 0
+      return "$__rc"
     fi
     case "$__choice" in
       q | Q)
@@ -156,8 +160,11 @@ _k8tb_menu_group() {
     done < <(k8tb_cmd_list "$__group")
     printf '  %s\n' "b) 返回"
 
-    if ! ask_choice __choice "请选择" "${__names#|}|b|q" "b" ""; then
-      return 0
+    # 子菜单 EOF 同样透传（回到主菜单，由主菜单的 EOF 收场，rc=1）
+    __rc=0
+    ask_choice __choice "请选择" "${__names#|}|b|q" "b" "" || __rc=$?
+    if [ "$__rc" -ne 0 ]; then
+      return "$__rc"
     fi
     case "$__choice" in
       b | B) return 0 ;;
@@ -212,9 +219,8 @@ _k8tb_run_interactive() {
     log_warn "依赖不满足，仍可继续，但相关步骤会被跳过"
   fi
 
-  if ! ask __args "参数（回车=默认，如: all -o /tmp/x）" "" ""; then
-    return 0
-  fi
+  # EOF 透传非 0（issue#4）——不能把「输入流断了」当成正常返回
+  ask __args "参数（回车=默认，如: all -o /tmp/x）" "" "" || return $?
 
   # 风险确认：high 默认拒绝；medium 默认拒绝但文案不同；low 也过一道（可回车跳过）
   case "$__risk" in
@@ -252,9 +258,8 @@ _k8tb_run_interactive() {
 # _k8tb_prompt_run_line —— 「直接输入命令行」入口
 _k8tb_prompt_run_line() {
   local __line=""
-  if ! ask __line "输入命令行（不带程序名，如: health all）" "" ""; then
-    return 0
-  fi
+  # EOF 透传非 0（issue#4）
+  ask __line "输入命令行（不带程序名，如: health all）" "" "" || return $?
   [ -z "$__line" ] && return 0
   # shellcheck disable=SC2086
   set -- $__line

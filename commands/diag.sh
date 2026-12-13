@@ -39,19 +39,54 @@ cmd_diag() {
 
   log_info "诊断产物目录: $__outdir"
 
+  # 子项继续用「尽力而为」（单项失败不打断其余），但必须记账：
+  # 全军覆没时不能再打 OK、不能再返回 0（issue#5）。
+  local __ok=0 __fail=0 __frc=0
   case "$__scope" in
-    pod | all) diag_pod "$__name" "$__outdir" || true ;;
+    pod | all)
+      if diag_pod "$__name" "$__outdir"; then
+        __ok=$((__ok + 1))
+      else
+        __frc=$?
+        __fail=$((__fail + 1))
+      fi
+      ;;
   esac
   case "$__scope" in
-    node | all) diag_node "$__name" "$__outdir" || true ;;
+    node | all)
+      if diag_node "$__name" "$__outdir"; then
+        __ok=$((__ok + 1))
+      else
+        __frc=$?
+        __fail=$((__fail + 1))
+      fi
+      ;;
   esac
   case "$__scope" in
-    network | all) diag_network "$__outdir" || true ;;
+    network | all)
+      if diag_network "$__outdir"; then
+        __ok=$((__ok + 1))
+      else
+        __frc=$?
+        __fail=$((__fail + 1))
+      fi
+      ;;
   esac
   case "$__scope" in
-    api | all) diag_api "$__outdir" || true ;;
+    api | all)
+      if diag_api "$__outdir"; then
+        __ok=$((__ok + 1))
+      else
+        __frc=$?
+        __fail=$((__fail + 1))
+      fi
+      ;;
   esac
 
+  if [ "$__ok" -eq 0 ] && [ "$__fail" -gt 0 ]; then
+    # 子项已把 ERROR 打到 stderr：这里交出真实失败码（不可达=3、用法=2）
+    return "$__frc"
+  fi
   log_ok "诊断完成: $__outdir"
   printf '%s\n' "$__outdir"
   return 0

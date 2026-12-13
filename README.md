@@ -82,9 +82,11 @@ ext/*.sh               扩展（自动发现，与内置同权）
 | | `space` | `report/analyze` |
 | 收集与工具 | `collect` | `bundle/list` 一键打包运维现场 |
 | | `cheat` `doctor` `version` | 速查卡 / 自检 / 版本 |
+| | `llms` | 打印 AI 参考（同 `docs/llms.txt`） |
 | 扩展与基础 | `extend` | `list/path/new/doc` 扩展管理 |
 | | `embed` | `to DIR|api` 嵌出基础库到别的工程 |
 | | `api` | 打印公开 API 文档 |
+| | `hello` | 示例扩展：打个招呼 |
 
 ## 扩展：给别人留的钩子
 

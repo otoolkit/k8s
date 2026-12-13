@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# 回归 issue #1–#4：
+#   #1 health 未知动作必须 rc=2（打印 ERROR 就不能是成功退出）
+#   #2 --verbose 必须真的产出 debug（帮助承诺 enable debug output）
+#   #3 文档三处清单与 --help 一致（llms 标题数字、llms 表行数、README 全覆盖）
+#   #4 交互菜单 EOF 必须以非 0 退出（ERROR 与 rc=0 不许同框）
+set -u
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test_helper.sh"
+
+ENTRY="$TEST_ROOT/bin/k8stoolbox"
+
+# ================= #1 health 未知动作退出码 =================
+
+# CASE: health 未知动作 rc=2（用法错）
+assert_exit_code 2 "$ENTRY" health nosuchsub
+
+# CASE: 错误信息照常给出（含建议）
+out=$("$ENTRY" health nosuchsub 2>&1)
+assert_contains "$out" "未知动作" "health unknown action must log the error"
+
+# CASE: --json 分支同样 rc=2（同一处丢码，两条路径都要守）
+assert_exit_code 2 "$ENTRY" health nosuchsub --json
+
+# ================= #2 --verbose =================
+
+# CASE: --verbose 产出 [DEBUG] 且能看到 kubectl 调用
+err=$("$ENTRY" --verbose health all 2>&1 >/dev/null)
+assert_contains "$err" "[DEBUG]" "--verbose must emit DEBUG lines"
+assert_contains "$err" "kubectl" "debug line should show the kubectl call"
+
+# CASE: 不带 --verbose 时没有任何 [DEBUG]
+err=$("$ENTRY" health all 2>&1 >/dev/null)
+assert_not_contains "$err" "[DEBUG]" "no DEBUG output without --verbose"
+
+# CASE: --verbose 不污染 stdout（stdout 仍是纯数据）
+out=$("$ENTRY" --verbose health all 2>/dev/null)
+assert_not_contains "$out" "[DEBUG]" "DEBUG must not leak to stdout"
+
+# ================= #3 文档清单一致性 =================
+
+help_count=$("$ENTRY" --help | awk '/^Commands:/{f=1;next} /^Options:/{f=0} f && /^  [a-z]/{print $1}' | wc -l | tr -d ' ')
+llms_header=$(sed -n 's/^## 命令速览（\([0-9][0-9]*\) 个）$/\1/p' "$TEST_ROOT/docs/llms.txt")
+llms_rows=$(awk '/^## 命令速览/{f=1;next} /^## /{f=0} f && /^\| `/{c++} END{print c+0}' "$TEST_ROOT/docs/llms.txt")
+
+# CASE: llms.txt 速览标题数字 == --help 实际命令数
+assert_eq "$help_count" "$llms_header" "llms heading count must match --help"
+
+# CASE: llms.txt 速览表行数 == --help 实际命令数
+assert_eq "$help_count" "$llms_rows" "llms table row count must match --help"
+
+# CASE: README 命令一览必须覆盖每个命令（分组表，行数≠命令数，逐名断言）
+readme_sec=$(awk '/^## 命令一览/{f=1;next} /^## /{f=0} f' "$TEST_ROOT/README.md")
+_cmd_line=$("$ENTRY" --help | awk '/^Commands:/{f=1;next} /^Options:/{f=0} f && /^  [a-z]/{print $1}')
+while IFS= read -r _c; do
+  [ -n "$_c" ] || continue
+  assert_contains "$readme_sec" "\`$_c\`" "README command table must list $_c"
+done <<EOF
+$_cmd_line
+EOF
+
+# ================= #4 交互菜单 EOF 退出码 =================
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "SKIP: python3 not available for pty test"
+  exit 0
+fi
+
+# pty 驱动：起交互模式，按脚本发键，只靠 waitpid 判退出（os.read 抛 EIO 不算挂死）
+_drive() {
+  # $1 = 空格分隔的按键序列（\x04=Ctrl-D, q\\n=退出, 1\\n=进组）
+  python3 - "$ENTRY" "$1" <<'PY'
+import os, pty, select, sys, time, signal
+
+entry, script = sys.argv[1], sys.argv[2]
+keys = [k.encode().decode('unicode_escape').encode('latin1') for k in script.split()] if script else []
+PROMPT = '选择'.encode()
+
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv('/bin/bash', ['/bin/bash', '-c', entry])
+
+out = b''
+idx = 0
+start = time.time()
+
+def reap(grace):
+    deadline = time.time() + grace
+    while time.time() < deadline:
+        wp, status = os.waitpid(pid, os.WNOHANG)
+        if wp != 0:
+            return os.waitstatus_to_exitcode(status)
+        select.select([fd], [], [], 0.3)
+    return None
+
+while time.time() - start < 12:
+    r, _, _ = select.select([fd], [], [], 0.3)
+    if r:
+        try:
+            data = os.read(fd, 4096)
+        except OSError:
+            data = b''
+        if data:
+            out += data
+    if idx < len(keys) and out.count(PROMPT) > idx:
+        time.sleep(0.3)
+        try:
+            os.write(fd, keys[idx])
+        except OSError:
+            break
+        idx += 1
+
+rc = reap(8) if idx >= len(keys) else None
+if rc is not None:
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    print('EXIT=%d' % rc)
+    sys.exit(0)
+
+try:
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+except (ProcessLookupError, ChildProcessError):
+    pass
+try:
+    os.close(fd)
+except OSError:
+    pass
+print('HANG')
+PY
+}
+
+# CASE: 主提示符 EOF → rc=1（打了 ERROR 就不能是成功退出）
+result=$(_drive '\x04')
+assert_eq "EXIT=1" "$result" "main-prompt EOF must exit 1"
+
+# CASE: q 退出仍是 rc=0（回归保护）
+result=$(_drive 'q\n')
+assert_eq "EXIT=0" "$result" "q must still exit 0"
+
+# CASE: 子菜单 EOF 后回到主菜单，再 EOF 必须以 rc=1 收场
+result=$(_drive '1\n \x04 \x04')
+assert_eq "EXIT=1" "$result" "submenu-then-main EOF must exit 1"
+
+# ================= #5 diag/logs 失败不许打 OK、不许 rc=0 =================
+# KUBECONFIG 指向不存在的文件 ⇒ 集群必然不可达，与运行环境无关
+
+# CASE: diag 集群不可达 → rc=3，且不得出现 [ OK ] 诊断完成
+out=$(KUBECONFIG=/nonexistent/kubeconfig "$ENTRY" diag pod --name nosuchpod -o "$TEST_TMP_ROOT/diag-t" 2>&1)
+_drc=0
+KUBECONFIG=/nonexistent/kubeconfig "$ENTRY" diag pod --name nosuchpod -o "$TEST_TMP_ROOT/diag-t" >/dev/null 2>&1 || _drc=$?
+assert_eq "3" "$_drc" "diag must fail rc=3 when cluster unreachable"
+assert_not_contains "$out" "[ OK ] 诊断完成" "diag must not claim OK after ERROR"
+
+# CASE: logs collect 集群不可达 → rc=3，且不得出现 [ OK ] 日志已收集
+out=$(KUBECONFIG=/nonexistent/kubeconfig "$ENTRY" logs collect -o "$TEST_TMP_ROOT/logs-t" 2>&1)
+_lrc=0
+KUBECONFIG=/nonexistent/kubeconfig "$ENTRY" logs collect -o "$TEST_TMP_ROOT/logs-t" >/dev/null 2>&1 || _lrc=$?
+assert_eq "3" "$_lrc" "logs collect must fail rc=3 when cluster unreachable"
+assert_not_contains "$out" "[ OK ] 日志已收集" "logs must not claim OK after ERROR"
+
+# CASE: logs pod 缺 --name → rc=2（用法错不许被 || true 吞掉）
+out=$("$ENTRY" logs pod 2>&1)
+_prc=0
+"$ENTRY" logs pod >/dev/null 2>&1 || _prc=$?
+assert_eq "2" "$_prc" "logs pod without --name must be rc=2"
+assert_not_contains "$out" "[ OK ] 日志已收集" "usage error must not be followed by OK"
