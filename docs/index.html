@@ -250,6 +250,15 @@
   .step-body { flex: 1; padding-top: 4px; }
   .step-body h4 { font-size: 15.5px; margin-bottom: 6px; font-weight: 700; }
   .step-body p { font-size: 14px; color: var(--fg2); margin-bottom: 10px; }
+  .code-copy { position: relative; }
+  .copy-btn {
+    position: absolute; top: 10px; right: 10px;
+    padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    background: var(--bg3); border: 1px solid var(--border2); color: var(--fg2);
+    cursor: pointer; transition: all .15s; opacity: 0;
+  }
+  .code-copy:hover .copy-btn { opacity: 1; }
+  .copy-btn:hover { background: var(--bg4); color: var(--fg); }
 
   /* ---- Architecture ---- */
   .arch {
@@ -510,11 +519,14 @@ k8stoolbox extend list</code></pre>
         <div class="step-num">1</div>
         <div class="step-body">
           <h4>一键安装（或克隆）</h4>
-          <pre><code><span class="c"># 在线：装到 ~/.local/share，软链进 ~/.local/bin</span>
+          <div class="code-copy">
+            <pre><code><span class="c"># 在线：装到 ~/.local/share，软链进 ~/.local/bin</span>
 curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash
 <span class="c"># 离线：克隆后本地装</span>
 git clone https://github.com/yi-nology/k8stoolbox.git
 cd k8stoolbox && ./install.sh</code></pre>
+            <button class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash">复制</button>
+          </div>
           <p style="margin-top:10px">已有 config 不会被覆盖；<code>./install.sh --uninstall</code> 卸载。</p>
         </div>
       </div>
@@ -733,6 +745,42 @@ k8s_kubectl get nodes</code></pre>
     <p style="margin-top:8px">把复杂运维变简单</p>
   </div>
 </footer>
+
+<!-- 回到顶部 -->
+<button id="backTop" class="back-top" title="回到顶部" aria-label="回到顶部">↑</button>
+
+<script>
+// 回到顶部按钮
+const btn = document.getElementById('backTop');
+window.addEventListener('scroll', () => {
+  btn.classList.toggle('show', window.scrollY > 400);
+}, { passive: true });
+btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+// 安装命令一键复制
+document.querySelectorAll('[data-copy]').forEach(el => {
+  el.addEventListener('click', () => {
+    navigator.clipboard.writeText(el.dataset.copy).then(() => {
+      const orig = el.textContent;
+      el.textContent = '已复制 ✓';
+      setTimeout(() => el.textContent = orig, 1500);
+    });
+  });
+});
+</script>
+
+<style>
+  .back-top {
+    position: fixed; bottom: 28px; right: 28px; z-index: 99;
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--fg); font-size: 18px; cursor: pointer;
+    opacity: 0; transform: translateY(12px); pointer-events: none;
+    transition: all .25s; display: flex; align-items: center; justify-content: center;
+  }
+  .back-top.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  .back-top:hover { background: var(--bg4); border-color: var(--fg3); }
+</style>
 
 </body>
 </html>
