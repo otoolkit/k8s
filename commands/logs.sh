@@ -41,21 +41,27 @@ cmd_logs() {
   fi
   fs_ensure_dir "$__outdir" 700 || return "$SK_ERR"
 
+  # 子项失败码必须交出来（issue#5）：集群不可达=3、缺 --name=2，
+  # 都已经被子项打过 ERROR——这里再打 [OK] + rc0 就是自相矛盾。
+  local __arc=0
   case "$__action" in
     collect)
-      logs_collect "$__outdir" "$__tail" || true
+      logs_collect "$__outdir" "$__tail" || __arc=$?
       ;;
     pod)
-      logs_pod "$__name" "$__outdir" "$__tail" || true
+      logs_pod "$__name" "$__outdir" "$__tail" || __arc=$?
       ;;
     events)
-      logs_events "$__outdir" || true
+      logs_events "$__outdir" || __arc=$?
       ;;
     node)
-      logs_node "$__name" "$__outdir" || true
+      logs_node "$__name" "$__outdir" || __arc=$?
       ;;
   esac
 
+  if [ "$__arc" -ne 0 ]; then
+    return "$__arc"
+  fi
   log_ok "日志已收集: $__outdir"
   printf '%s\n' "$__outdir"
   return 0
