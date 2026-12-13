@@ -26,7 +26,7 @@ cmd_logs() {
   case "$__action" in
     collect | pod | events | node) ;;
     *)
-      log_error "未知动作: ${__action}（可用: collect|pod|events|node）"
+      k8s_suggest_action "${__action}" collect pod events node
       return "$SK_USAGE"
       ;;
   esac

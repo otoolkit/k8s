@@ -21,7 +21,7 @@ cmd_upgrade() {
   case "$__action" in
     precheck | plan | backup | apply | status) ;;
     *)
-      log_error "未知动作: ${__action}（可用: precheck|plan|backup|apply|status）"
+      k8s_suggest_action "${__action}" precheck plan backup apply status
       return "$SK_USAGE"
       ;;
   esac

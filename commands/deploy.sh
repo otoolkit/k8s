@@ -21,7 +21,7 @@ cmd_deploy() {
   case "$__action" in
     preflight | init | join | addon | app) ;;
     *)
-      log_error "未知动作: ${__action}（可用: preflight|init|join|addon|app）"
+      k8s_suggest_action "${__action}" preflight init join addon app
       return "$SK_USAGE"
       ;;
   esac

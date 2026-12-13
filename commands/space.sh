@@ -18,7 +18,7 @@ cmd_space() {
   case "$__action" in
     report | analyze) ;;
     *)
-      log_error "未知动作: ${__action}（可用: report|analyze）"
+      k8s_suggest_action "${__action}" report analyze
       return "$SK_USAGE"
       ;;
   esac

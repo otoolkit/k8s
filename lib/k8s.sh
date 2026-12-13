@@ -298,3 +298,20 @@ k8s_human_size() {
   esac
   return 0
 }
+
+# k8s_suggest_action BAD ACTION1 ACTION2... —— 未知动作时给出最接近的建议
+k8s_suggest_action() {
+  local __bad=${1:-} __best=""
+  shift
+  if [ "$#" -eq 0 ]; then
+    return 0
+  fi
+  __best=$(str_suggest "$__bad" "$@" 2>/dev/null) || return 0
+  if [ -n "$__best" ] && [ "$__best" != "$__bad" ]; then
+    log_error "未知动作: ${__bad}（可用: $*）"
+    log_info "你是想输入 ${__best} 吗？"
+  else
+    log_error "未知动作: ${__bad}（可用: $*）"
+  fi
+  return 0
+}

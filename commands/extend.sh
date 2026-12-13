@@ -26,7 +26,7 @@ cmd_extend() {
     new) extend_new "${SK_OPTS_LEFT[1]:-}" || return $? ;;
     doc) extend_doc || return $? ;;
     *)
-      log_error "未知动作: ${__action}（可用: list|path|new|doc）"
+      k8s_suggest_action "${__action}" list path new doc
       return "$SK_USAGE"
       ;;
   esac

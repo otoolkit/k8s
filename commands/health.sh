@@ -62,7 +62,7 @@ _k8s_health_dispatch() {
     quota) health_quota || true ;;
     api) health_api || true ;;
     *)
-      log_error "未知范围: ${__scope}（可用: all|nodes|pods|pvc|certs|events|quota|api）"
+      k8s_suggest_action "${__scope}" all nodes pods pvc certs events quota api
       return "$SK_USAGE"
       ;;
   esac

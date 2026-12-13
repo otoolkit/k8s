@@ -22,7 +22,7 @@ cmd_clean() {
   case "$__action" in
     pods | jobs | images | logs | all) ;;
     *)
-      log_error "未知动作: ${__action}（可用: pods|jobs|images|logs|all）"
+      k8s_suggest_action "${__action}" pods jobs images logs all
       return "$SK_USAGE"
       ;;
   esac

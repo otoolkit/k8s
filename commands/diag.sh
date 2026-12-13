@@ -26,7 +26,7 @@ cmd_diag() {
   case "$__scope" in
     pod | node | network | api | all) ;;
     *)
-      log_error "未知范围: ${__scope}（可用: pod|node|network|api|all）"
+      k8s_suggest_action "${__scope}" pod node network api all
       return "$SK_USAGE"
       ;;
   esac

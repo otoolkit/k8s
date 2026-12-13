@@ -41,7 +41,7 @@ cmd_backup() {
       ;;
     etcd | resources | config | all) ;;
     *)
-      log_error "未知动作: ${__action}（可用: etcd|resources|config|all|list|verify）"
+      k8s_suggest_action "${__action}" etcd resources config all list verify
       return "$SK_USAGE"
       ;;
   esac
