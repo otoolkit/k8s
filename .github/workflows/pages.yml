@@ -31,6 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f docs/index.html
+          test -f docs/llms.txt   # AI 入口，缺了等于断了 AI 的路
           echo "index.html OK ($(wc -c < docs/index.html) bytes)"
           # 图片必须齐全（截图是站点的门面）
           for img in 01-help 02-health-rpi 03-interactive 04-backup 05-doctor 06-extend-api; do

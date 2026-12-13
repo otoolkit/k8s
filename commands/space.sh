@@ -4,10 +4,11 @@
 # report 给节点/磁盘/PV 层面的用量；analyze 深挖集群里谁占地方。
 
 cmd_space() {
-  local __action="" __outdir=""
+  local __action="" __outdir="" __json=""
 
   cli_opt_init
   cli_opt __outdir --output-dir -o 1
+  cli_opt __json --json -j
   cli_opts "$@" || return $?
 
   app_conf_load || return $?
@@ -21,6 +22,11 @@ cmd_space() {
       return "$SK_USAGE"
       ;;
   esac
+
+  if [ -n "$__json" ] && [ "$__action" = "report" ]; then
+    _k8s_space_json
+    return $?
+  fi
 
   if [ -z "$__outdir" ]; then
     k8s_collect_root __outdir
@@ -130,3 +136,40 @@ space_analyze() {
 
 k8tb_cmd space "空间用量（report/analyze）" "space [report|analyze] [-o DIR]" \
   --group "清理与空间" --requires "kubectl" --risk low
+
+help_space() {
+  cat <<'EOF'
+k8stoolbox space — 空间用量
+
+用法:
+  k8stoolbox space <动作> [选项]
+
+动作:
+  report      本机磁盘 + 节点容量 + PV + metrics 用量
+  analyze     谁占了空间（Pod Top / PVC / 镜像 / etcd）
+
+选项:
+  -o, --output-dir DIR     输出目录
+
+示例:
+  k8stoolbox space report
+  k8stoolbox space analyze
+
+退出码: 0=成功
+EOF
+}
+
+# _k8s_space_json —— 机器可读磁盘用量
+_k8s_space_json() {
+  local __warn="" __mp="" __pct="" __items=""
+  __warn=$(k8s_conf HEALTH_DISK_THRESHOLD "85")
+  for __mp in / /var /var/lib /var/log /var/lib/etcd /var/lib/containerd; do
+    [ -d "$__mp" ] || continue
+    __pct=$(k8s_percent_used "$__mp")
+    [ -z "$__pct" ] && continue
+    [ -n "$__items" ] && __items="$__items,"
+    __items="$__items{\"mount\":\"$__mp\",\"used_pct\":$__pct}"
+  done
+  printf '{"threshold":%s,"mounts":[%s]}\n' "$__warn" "$__items"
+  return 0
+}

@@ -223,3 +223,31 @@ clean_logs() {
 
 k8tb_cmd clean "清理无用对象（pods/jobs/images/logs）" "clean [pods|jobs|images|logs|all] [--apply] [-n NS] [-o DIR]" \
   --group "清理与空间" --requires "kubectl" --risk high
+
+help_clean() {
+  cat <<'EOF'
+k8stoolbox clean — 清理无用对象（默认演练！）
+
+用法:
+  k8stoolbox clean <动作> [选项]
+
+动作:
+  pods        删 Succeeded/Failed/Evicted Pod
+  jobs        删已完成 Job + 缩 0 的 ReplicaSet
+  images      清理悬空镜像（crictl/docker）
+  logs        截断超 100MB 的容器日志
+  all         全部
+
+选项:
+  -a, --apply              真正执行（默认只演练并列清单）
+  -n, --namespace NS       命名空间
+  -o, --output-dir DIR     清单输出目录
+
+示例:
+  k8stoolbox clean pods                # 演练：看会删什么
+  k8stoolbox clean pods --apply        # 确认后真删
+  k8stoolbox clean jobs --apply
+
+退出码: 0=成功  3=集群不可达
+EOF
+}

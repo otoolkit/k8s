@@ -178,3 +178,29 @@ restore_do_config() {
 
 k8tb_cmd restore "从备份恢复（etcd/resources/config）" "restore <etcd|resources|config> --dir DIR [--apply]" \
   --group "备份与恢复" --requires "kubectl" --risk high
+
+help_restore() {
+  cat <<'EOF'
+k8stoolbox restore — 从备份恢复
+
+用法:
+  k8stoolbox restore <动作> --dir <备份目录> [选项]
+
+动作:
+  etcd        恢复 etcd 快照（默认演练，--apply 才执行）
+  resources   apply 备份的资源 YAML（默认演练）
+  config      还原 kubeconfig / kubeadm 配置
+
+选项:
+  -d, --dir DIR          备份目录（必填）
+  -a, --apply            真正执行（默认只演练）
+  -y, --yes              跳过确认
+
+示例:
+  k8stoolbox restore etcd --dir /var/backups/xxx        # 演练
+  k8stoolbox restore resources --dir /tmp/bak --apply   # 执行
+  k8stoolbox restore config --dir /tmp/bak              # 还原配置
+
+退出码: 0=成功  2=用法错  3=目录不存在  5=校验失败
+EOF
+}

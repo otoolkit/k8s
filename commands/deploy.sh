@@ -266,3 +266,32 @@ deploy_app() {
 
 k8tb_cmd deploy "离线部署（preflight/init/join/addon/app）" "deploy [preflight|init|join|addon|app] [--file YAML] [--apply]" \
   --group "升级与部署" --requires "kubectl" --risk high
+
+help_deploy() {
+  cat <<'EOF'
+k8stoolbox deploy — 离线部署
+
+用法:
+  k8stoolbox deploy <动作> [选项]
+
+动作:
+  preflight    部署前环境体检（工具/磁盘/端口/时间）
+  init         kubeadm init（默认演练，--apply 执行）
+  join         工作节点加入（需 --token）
+  addon        用离线 yaml 装 CNI/metrics 等
+  app          部署业务清单并等待就绪
+
+选项:
+  -f, --file YAML        清单文件（addon/app 必填）
+  --token TOKEN          join token
+  -a, --apply            真正执行（默认演练）
+
+示例:
+  k8stoolbox deploy preflight                # 体检
+  k8stoolbox deploy init --apply             # 初始化
+  k8stoolbox deploy addon --file cni.yaml --apply
+  k8stoolbox deploy app --file app.yaml --apply
+
+退出码: 0=成功  3=缺 kubeadm/集群不可达
+EOF
+}

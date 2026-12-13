@@ -203,3 +203,31 @@ diag_api() {
 
 k8tb_cmd diag "排障取材（pod/node/network/api）" "diag [pod|node|network|api|all] [--name N] [-n NS] [-o DIR]" \
   --group "健康与排障" --requires "kubectl" --risk low
+
+help_diag() {
+  cat <<'EOF'
+k8stoolbox diag — 排障取材
+
+用法:
+  k8stoolbox diag <范围> [选项]
+
+范围:
+  pod          异常 Pod 的 describe + 日志
+  node         节点 describe + kubelet 日志
+  network      Service/Endpoints/DNS/Ingress
+  api          控制面组件日志
+  all          全部
+
+选项:
+  --name NAME              指定目标（Pod/节点名）
+  -n, --namespace NS       命名空间
+  -o, --output-dir DIR     输出目录（默认 COLLECT_DIR/diag-<时间戳>）
+
+示例:
+  k8stoolbox diag pod --name nginx-xxx -n prod
+  k8stoolbox diag network
+  k8stoolbox diag all -o /tmp/incident
+
+退出码: 0=成功（产物落在输出目录）
+EOF
+}

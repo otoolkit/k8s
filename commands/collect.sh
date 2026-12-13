@@ -148,3 +148,25 @@ collect_list() {
 
 k8tb_cmd collect "打包运维现场（巡检+日志+空间+备份索引）" "collect [bundle|list] [-o DIR]" \
   --group "收集与工具" --requires "kubectl,tar" --risk low
+
+help_collect() {
+  cat <<'EOF'
+k8stoolbox collect — 打包运维现场
+
+用法:
+  k8stoolbox collect [动作] [选项]
+
+动作:
+  bundle      打包（巡检+日志+空间+环境+备份索引）→ tar.gz
+  list        列出现有 bundle
+
+选项:
+  -o, --output-dir DIR     输出目录（默认 COLLECT_DIR）
+
+示例:
+  k8stoolbox collect bundle -o /tmp/incident
+  k8stoolbox collect list
+
+退出码: 0=成功
+EOF
+}

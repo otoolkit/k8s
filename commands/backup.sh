@@ -5,7 +5,7 @@
 # 数据走 stdout，进度走 log_*。
 
 cmd_backup() {
-  local __outdir="" __ns="" __ctx="" __force="" __action=""
+  local __outdir="" __ns="" __ctx="" __force="" __action="" __json=""
   local __dir="" __rc=0
 
   cli_opt_init
@@ -13,6 +13,7 @@ cmd_backup() {
   cli_opt __ns --namespace -n 1
   cli_opt __ctx --context -c 1
   cli_opt __force --force -f
+  cli_opt __json --json -j
   cli_opts "$@" || return $?
 
   app_conf_load || return $?
@@ -27,7 +28,11 @@ cmd_backup() {
 
   case "$__action" in
     list)
-      cmd_backup_list
+      if [ -n "$__json" ]; then
+        cmd_backup_list_json
+      else
+        cmd_backup_list
+      fi
       return $?
       ;;
     verify)
@@ -315,3 +320,59 @@ cmd_backup_verify() {
 
 k8tb_cmd backup "离线备份集群数据（etcd/资源/配置）" "backup [etcd|resources|config|all|list|verify] [-o DIR] [-n NS]" \
   --group "备份与恢复" --requires "kubectl,tar" --risk medium
+
+# help_backup —— per-command --help
+help_backup() {
+  cat <<'EOF'
+k8stoolbox backup — 离线备份集群数据
+
+用法:
+  k8stoolbox backup [动作] [选项]
+
+动作:
+  all         全量备份（etcd + 资源 + 配置）
+  etcd        etcd 快照（需在控制面节点）
+  resources   导出全集群/命名空间资源 YAML
+  config      备份 kubeconfig / kubeadm 配置 / PKI
+  list        列出已有备份
+  verify      校验备份完整性（SHA256）
+
+选项:
+  -o, --output-dir DIR   输出目录（默认 BACKUP_DIR/<action>-<时间戳>）
+  -n, --namespace NS     只导出该命名空间的资源
+  -c, --context CTX      指定 kubeconfig context
+  -f, --force            强制覆盖
+
+示例:
+  k8stoolbox backup all                          # 全量
+  k8stoolbox backup resources -n prod             # 只导 prod
+  k8stoolbox backup config -o /tmp/bak            # 指定目录
+  k8stoolbox backup list                          # 看有哪些备份
+  k8stoolbox backup verify /var/backups/xxx       # 校验
+
+退出码: 0=成功  3=前置不满足（缺工具/集群不可达）
+EOF
+}
+
+# cmd_backup_list_json —— 机器可读的备份清单
+cmd_backup_list_json() {
+  local __root="" __d="" __count=0 __items=""
+  k8s_backup_root __root
+  if [ ! -d "$__root" ]; then
+    printf '{"root":"%s","total":0,"items":[]}\n' "$(k8s_json_escape "$__root")"
+    return 0
+  fi
+  for __d in "$__root"/*; do
+    [ -d "$__d" ] || continue
+    __count=$((__count + 1))
+    local __name __size __files
+    __name=$(basename "$__d")
+    __size=$(du -sk "$__d" 2>/dev/null | awk '{print $1}')
+    __files=$(ls -1 "$__d" 2>/dev/null | wc -l | tr -d ' ')
+    [ -n "$__items" ] && __items="$__items,"
+    __items="$__items{\"name\":\"$(k8s_json_escape "$__name")\",\"size_kb\":${__size:-0},\"files\":${__files:-0}}"
+  done
+  printf '{"root":"%s","total":%s,"items":[%s]}\n' \
+    "$(k8s_json_escape "$__root")" "$__count" "$__items"
+  return 0
+}

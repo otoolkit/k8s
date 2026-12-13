@@ -186,3 +186,29 @@ EOF
 
 k8tb_cmd embed "嵌出基础库到别的工程（to DIR | api）" "embed [to <DIR>|api] [--force]" \
   --group "扩展与基础" --risk low
+
+help_embed() {
+  cat <<'EOF'
+k8stoolbox embed — 嵌出基础库到别的工程
+
+用法:
+  k8stoolbox embed <动作> [选项]
+
+动作:
+  to DIR      拷贝基础层到 DIR/vendor/k8stoolbox/
+  api         打印公开 API 文档
+
+选项:
+  -t, --to DIR            目标工程目录
+  -f, --force             覆盖已存在的
+
+示例:
+  k8stoolbox embed to /path/to/your-project
+  k8stoolbox embed api > API.md
+
+对方接入一行:
+  . vendor/k8stoolbox/lib/bootstrap.sh
+
+退出码: 0=成功  3=目标已存在（需 --force）
+EOF
+}

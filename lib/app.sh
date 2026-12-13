@@ -21,6 +21,29 @@ app_conf_load() {
   conf_init "$APP_CONF" || return $?
 }
 
+# app_help_cmd NAME —— 子命令级帮助兜底（有 help_<cmd> 时入口会优先用它）：
+# 打印注册表里的用法行 + 描述 + 退出码约定。扩展命令没有 help_<cmd> 也够用。
+app_help_cmd() {
+  local __name=${1:-} __i=0 __found=0 __prog="${SK_PROG:-k8stoolbox}"
+  while [ "$__i" -lt "${#SK_CLI_NAMES[@]}" ]; do
+    if [ "${SK_CLI_NAMES[$__i]}" = "$__name" ]; then
+      printf 'Usage: %s %s\n\n' "$__prog" "${SK_CLI_USAGES[$__i]:-$__name}"
+      printf '%s\n' "${SK_CLI_DESCS[$__i]:-}"
+      __found=1
+      break
+    fi
+    __i=$((__i + 1))
+  done
+  if [ "$__found" -eq 0 ]; then
+    log_error "no such command: $__name"
+    return "$SK_USAGE"
+  fi
+  printf '\n%s\n' "Exit codes: 0=ok 1=fail 2=usage 3=precondition 4=network 5=verify"
+  printf '%s\n' "Notes: stdout=data / logs=stderr; dangerous ops are dry-run (--apply to execute)"
+  printf '%s\n' "More: $__prog llms (AI reference) · $__prog --help (all commands)"
+  return 0
+}
+
 # ---------- 加载器 ----------
 
 # app_load_dir DIR KIND —— 逐个 source 目录下的 *.sh

@@ -353,3 +353,34 @@ health_api() {
 
 k8tb_cmd health "集群健康巡检（只读）" "health [all|nodes|pods|pvc|certs|events|quota|api] [-n NS] [--json]" \
   --group "健康与排障" --requires "kubectl" --risk low
+
+help_health() {
+  cat <<'EOF'
+k8stoolbox health — 集群健康巡检（只读）
+
+用法:
+  k8stoolbox health [范围] [选项]
+
+范围:
+  all         全量巡检（默认）
+  nodes       节点状态与压力
+  pods        异常 Pod 与重启次数
+  pvc         PVC/PV 绑定状态
+  certs       证书有效期
+  events      Warning 事件
+  quota       资源配额使用率
+  api         apiserver 与控制面组件
+
+选项:
+  -n, --namespace NS     只巡检该命名空间
+  -j, --json             机器可读输出（stdout 只有一行 JSON）
+
+示例:
+  k8stoolbox health all                    # 全量
+  k8stoolbox health all --json             # JSON 汇总
+  k8stoolbox health nodes                  # 只看节点
+  k8stoolbox health pods -n prod           # 只看某命名空间
+
+退出码: 0=无故障（可有告警）  1=有 FAIL  3=前置不满足
+EOF
+}

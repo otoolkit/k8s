@@ -198,3 +198,30 @@ EOF
 
 k8tb_cmd cheat "离线命令速查卡" "cheat [all|backup|upgrade|deploy|health|diag|logs|clean|kubectl|etcd]" \
   --group "收集与工具" --risk low
+
+help_cheat() {
+  cat <<'EOF'
+k8stoolbox cheat — 离线命令速查卡
+
+用法:
+  k8stoolbox cheat [主题]
+
+主题:
+  all         全部（默认）
+  backup      备份/恢复
+  upgrade     升级
+  deploy      部署
+  health      巡检
+  diag        排障
+  logs        日志
+  clean       清理
+  kubectl     kubectl 速查
+  etcd        etcd 速查
+
+示例:
+  k8stoolbox cheat kubectl
+  k8stoolbox cheat backup
+
+退出码: 0=成功
+EOF
+}

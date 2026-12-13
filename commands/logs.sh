@@ -166,3 +166,31 @@ logs_node() {
 
 k8tb_cmd logs "日志收集（collect/pod/events/node）" "logs [collect|pod|events|node] [--name N] [-n NS] [-o DIR] [--tail N]" \
   --group "健康与排障" --requires "kubectl" --risk low
+
+help_logs() {
+  cat <<'EOF'
+k8stoolbox logs — 日志收集
+
+用法:
+  k8stoolbox logs <动作> [选项]
+
+动作:
+  collect      全集群 Pod 日志 + 事件 + 节点
+  pod          指定 Pod 的 describe + 日志（含 previous/多容器）
+  events       事件收集（含 Warning 专项）
+  node         本机 kubelet/containerd journal
+
+选项:
+  --name NAME              指定 Pod（logs pod 时必填）
+  -n, --namespace NS       命名空间
+  -o, --output-dir DIR     输出目录
+  --tail N                 日志行数（默认 500）
+
+示例:
+  k8stoolbox logs collect -o /tmp/logs
+  k8stoolbox logs pod --name web-0 -n prod --tail 1000
+  k8stoolbox logs events
+
+退出码: 0=成功
+EOF
+}

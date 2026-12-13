@@ -135,6 +135,20 @@ k8stoolbox clean pods --apply
 
 `cp config.example config`。取值优先级（硬约定）：**显式参数 > 环境变量 > config > 默认值**。
 
+## 给 AI 用
+
+AI / 脚本接入从这三处进入，都不需要联网：
+
+```bash
+./bin/k8stoolbox llms          # 打印 AI 参考文档（同 docs/llms.txt，站点也有）
+./bin/k8stoolbox <cmd> -h      # 单命令用法（= help <cmd>，含动作与选项）
+./bin/k8stoolbox --help        # 全部命令
+```
+
+`docs/llms.txt` 是自包含的：退出码语义、stdout/stderr 约定、危险动作演练默认、
+命令速览、常见任务→命令映射、配置键、已知坑。站点镜像：
+https://yi-nology.github.io/k8stoolbox/llms.txt
+
 ## 退出码（全工具箱统一）
 
 | 码 | 含义 | 码 | 含义 |

@@ -200,3 +200,28 @@ EOF
 
 k8tb_cmd extend "扩展管理（list/path/new/doc）" "extend [list|path|new|doc]" \
   --group "扩展与基础" --risk low
+
+help_extend() {
+  cat <<'EOF'
+k8stoolbox extend — 扩展管理
+
+用法:
+  k8stoolbox extend <动作> [参数]
+
+动作:
+  list        列出已加载的扩展与来源
+  path        显示扩展查找路径
+  new NAME    生成扩展骨架（默认 ~/.k8stoolbox/ext/NAME.sh）
+  doc         扩展开发要点
+
+示例:
+  k8stoolbox extend new mytool
+  k8stoolbox extend list
+  k8stoolbox extend doc
+
+扩展查找顺序:
+  $K8TB_HOME/ext → $K8TB_EXT_DIR → ~/.k8stoolbox/ext
+
+退出码: 0=成功  2=名字非法  3=已存在
+EOF
+}

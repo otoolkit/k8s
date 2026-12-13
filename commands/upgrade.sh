@@ -5,12 +5,13 @@
 # 离线前提：所有二进制/镜像已提前分发到节点，本工具只做检查、编排与记录。
 
 cmd_upgrade() {
-  local __action="" __to="" __yes="" __dir="" __rc=0
+  local __action="" __to="" __yes="" __dir="" __rc=0 __json=""
 
   cli_opt_init
   cli_opt __to --to "" 1
   cli_opt __dir --dir -d 1
   cli_opt __yes --yes -y
+  cli_opt __json --json -j
   cli_opts "$@" || return $?
 
   app_conf_load || return $?
@@ -31,7 +32,11 @@ cmd_upgrade() {
 
   case "$__action" in
     precheck)
-      upgrade_precheck || __rc=$?
+      if [ -n "$__json" ]; then
+        _k8s_upgrade_precheck_json || __rc=$?
+      else
+        upgrade_precheck || __rc=$?
+      fi
       ;;
     plan)
       upgrade_plan "$__to" || __rc=$?
@@ -236,3 +241,60 @@ upgrade_status() {
 
 k8tb_cmd upgrade "集群升级（precheck/plan/backup/apply/status）" "upgrade [precheck|plan|backup|apply|status] [--to VER]" \
   --group "升级与部署" --requires "kubectl" --risk high
+
+help_upgrade() {
+  cat <<'EOF'
+k8stoolbox upgrade — 集群升级
+
+用法:
+  k8stoolbox upgrade <动作> [选项]
+
+动作:
+  precheck     只读检查能不能升（节点/Pod/PDB/证书/etcd）
+  plan         打印离线升级步骤
+  backup       升级前自动备份（等价于 backup all）
+  apply        执行 kubeadm upgrade apply（需 --to，仅控制面）
+  status       各节点 kubelet 版本对齐情况
+
+选项:
+  --to VER             目标版本（如 v1.30.0）
+  -d, --dir DIR        备份目录
+  -y, --yes            跳过确认
+
+示例:
+  k8stoolbox upgrade precheck               # 先检查
+  k8stoolbox upgrade backup                 # 备份
+  k8stoolbox upgrade plan --to v1.30.0      # 看步骤
+  k8stoolbox upgrade apply --to v1.30.0     # 执行
+
+退出码: 0=可升级  1=有阻塞项  3=缺 kubeadm
+EOF
+}
+
+# _k8s_upgrade_precheck_json —— 机器可读升级前置检查
+_k8s_upgrade_precheck_json() {
+  local __reachable=0 __ver="" __nodes=0 __not_ready=0 __pods_bad=0 __pdb=0
+
+  if ! k8s_cluster_reachable 2>/dev/null; then
+    printf '{"reachable":false,"error":"cluster unreachable"}\n'
+    return "$SK_PRECOND"
+  fi
+  __reachable=1
+
+  __ver=$(k8s_kubectl version -o yaml 2>/dev/null | awk '/serverVersion:/{f=1} f&&/gitVersion:/{print $2; exit}' | tr -d '"')
+  __nodes=$(k8s_kubectl get nodes --no-headers 2>/dev/null | k8s_count_lines)
+  __not_ready=$(k8s_kubectl get nodes --no-headers 2>/dev/null | awk '$2 != "Ready" {n++} END {print n+0}')
+  __pods_bad=$(k8s_kubectl get pods --all-namespaces --no-headers 2>/dev/null \
+    | awk '$4 != "Running" && $4 != "Completed" {n++} END {print n+0}')
+  __pdb=$(k8s_kubectl get pdb --all-namespaces --no-headers 2>/dev/null | k8s_count_lines)
+
+  local __ready=1
+  [ "$__not_ready" -gt 0 ] && __ready=0
+
+  printf '{"reachable":%s,"server_version":"%s","nodes":%s,"not_ready_nodes":%s,"bad_pods":%s,"pdb_count":%s,"upgrade_ready":%s}\n' \
+    "$__reachable" "$(k8s_json_escape "${__ver:-unknown}")" \
+    "$__nodes" "$__not_ready" "$__pods_bad" "$__pdb" "$__ready"
+
+  if [ "$__ready" -eq 0 ]; then return "$SK_ERR"; fi
+  return 0
+}

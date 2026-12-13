@@ -1,0 +1,85 @@
+# K8sToolbox llms.txt
+
+> 离线可用的 Kubernetes 运维工具箱（Bash 3.2+，基于 shellkit）。覆盖备份/恢复、升级、部署、健康巡检、日志排障、清理、空间分析、现场打包、扩展与嵌入。
+> 本地入口 `./bin/k8stoolbox`；本文件的本地副本 `./bin/k8stoolbox llms`；站点 https://yi-nology.github.io/k8stoolbox/ ；源码 https://github.com/yi-nology/k8stoolbox
+
+## 给 AI 使用者的核心约定（先读这段）
+
+- **退出码即接口**：`0` 成功（巡检命令=无故障，可有告警）；`1` 一般错误（巡检命令=有 FAIL 项）；`2` 用法错；`3` 前置不满足（缺 kubectl、集群不可达、非 TTY）；`4` 网络失败；`5` 校验失败（SHA256 不匹配）。
+- **stdout 只有数据，日志全在 stderr**。要解析就抓 stdout；`[INFO] [OK] [WARN] [ERROR]` 前缀的都在 stderr。
+- **危险动作默认演练**：`restore` / `clean` 只打印「将要做什么」，加 `--apply` 才真执行。给用户执行破坏性操作前先跑一遍演练。
+- **交互菜单需要 TTY**：无参数启动在非 TTY 下返回 `3`。AI/脚本一律用子命令。
+- **配置优先级**：显式参数 > 环境变量 > `config` 文件 > 内置默认值。
+- **完全离线**：只用本机 `kubectl` / `etcdctl` / `kubeadm` / `crictl` / `openssl`。缺工具时明确报错不静默降级；先跑 `k8stoolbox doctor` 看哪些能力可用。
+- **子命令帮助**：`k8stoolbox <cmd> -h` 或 `k8stoolbox help <cmd>`（每个命令都有动作与选项的完整说明）；`k8stoolbox --help` 打印全部命令。
+
+## 命令速览（17 个）
+
+| 命令 | 动作 | 关键选项 | 风险 |
+|---|---|---|---|
+| `backup` | `all` `etcd` `resources` `config` `list` `verify` | `-o DIR` `-n NS` `-c CTX` | medium |
+| `restore` | `etcd` `resources` `config` | `-f DIR` `--apply` | high |
+| `upgrade` | `precheck` `plan` `backup` `apply` `status` | `--to VER` | high |
+| `deploy` | `preflight` `init` `join` `addon` `app` | 见 `deploy -h` | high |
+| `health` | `all` `nodes` `pods` `pvc` `certs` `events` `quota` `api` | `--json` | low（只读） |
+| `diag` | `pod` `node` `network` `api` `all` | `--name` `-n NS` `-o DIR` | low |
+| `logs` | `collect` `pod` `events` `node` | `-n NS` `-o DIR` | low |
+| `clean` | `pods` `jobs` `images` `logs` | `--apply` | high |
+| `space` | `report` `analyze` | — | low |
+| `collect` | `bundle` `list` | `-o DIR` | low |
+| `cheat` | `all` `backup` `kubectl` `etcd` …（主题速查） | — | low |
+| `doctor` | 工具链与工程自检 | — | low |
+| `api` | 打印公开库 API（嵌入方用） | — | low |
+| `extend` | `list` `path` `new` `doc`（扩展管理） | — | low |
+| `embed` | `to DIR` \| `api`（嵌出基础库） | — | low |
+| `version` | 版本信息 | — | low |
+| `hello` | 示例扩展（随 ext/ 加载） | — | low |
+
+## 常见任务 → 命令
+
+- **日常巡检（可进 cron）**：`k8stoolbox health all`（退出码 0=可接受，1=要处理）；机器可读 `health all --json`（stdout 一行 JSON）
+- **看集群状态**：`k8stoolbox cheat kubectl`（速查）或直接 `kubectl` 包装 `k8s_kubectl`（库函数）
+- **备份**：`k8stoolbox backup all`（etcd 快照 + 资源 YAML + kubeconfig/PKI）；单类 `backup etcd|resources|config`；校验 `backup verify <dir>`
+- **恢复**：先 `k8stoolbox restore <etcd|resources|config> -f <dir>` 看演练，确认后加 `--apply`
+- **升级**：`upgrade precheck` → `backup all` → `upgrade plan --to vX` → `upgrade apply --to vX`（控制面执行）→ `upgrade status`
+- **出事取材**：`k8stoolbox diag pod --name <pod> -n <ns>`；一键 `k8stoolbox collect bundle -o /tmp/incident`（stdout 最后是 tar.gz 路径）
+- **日志**：`k8stoolbox logs collect`（全集群）或 `logs pod --name <pod>`
+- **清理**：先 `k8stoolbox clean pods`（演练）再 `--apply`
+- **空间**：`k8stoolbox space report` / `space analyze`
+- **扩展**：`k8stoolbox extend new <name>` 生成模板；注册用 `k8tb_cmd`（见 `api` 命令）
+- **嵌入到别的工程**：`k8stoolbox embed to <dir>`，对方 source `lib/bootstrap.sh` 后用 `k8s_*`/`k8tb_*`
+- **不知道命令**：`k8stoolbox cheat <topic>`；本文件 `k8stoolbox llms`
+
+## 示例输出
+
+```
+$ k8stoolbox version
+k8stoolbox 0.1.0            # 读工程 VERSION 文件
+
+$ k8stoolbox health all >/dev/null; echo $?
+1                           # 有 FAIL 项（0=可接受，可有 WARN）
+
+$ k8stoolbox backup all     # stdout 最后一行是备份目录
+/var/backups/k8stoolbox/backup-20260101120000
+```
+
+## 配置键（config 文件 / 环境变量同名）
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `BACKUP_DIR` | `/var/backups/k8stoolbox` | 备份根目录 |
+| `COLLECT_DIR` | `/var/tmp/k8stoolbox` | 现场包目录 |
+| `KUBECONFIG` / `K8S_CONTEXT` | 空 / 空 | 集群连接（优先级高于默认） |
+| `K8S_NAMESPACE` | `default` | 资源导出的命名空间（空=全量） |
+| `ETCD_ENDPOINTS` / `ETCD_CACERT` / `ETCD_CERT` / `ETCD_KEY` | 本机 2379 / `/etc/kubernetes/pki/etcd/…` | etcd 快照（需控制面证书） |
+| `KUBEADM_*` | 见 `config.example` | kubeadm 升级/部署 |
+| `HEALTH_*_THRESHOLD` | 85 等 | 巡检阈值（CPU/内存/磁盘/配额/证书天数） |
+| `LOG_TAIL_LINES` | 500 | 日志收集行数 |
+
+## 局限与坑
+
+- 没装 `kubectl` 时集群类命令 rc=3 并提示装工具——不是 bug，`doctor` 会列缺什么。
+- etcd 快照 / kubeadm 升级这类控制面动作，只在控制面节点有证书时才执行，否则明确 WARN 跳过。
+- `health` 的 WARN 不影响退出码（0=可接受）；只有 FAIL 才返回 1。
+- `restore etcd` 是高风险动作：演练输出必须给用户看过再 `--apply`。
+- 菜单、帮助文本与本文件如有出入，以 `k8stoolbox <cmd> -h` 与源码为准。
