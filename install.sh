@@ -231,7 +231,7 @@ if [ -d "$PREFIX" ]; then
 fi
 mkdir -p "$PREFIX"
 # 只换代码目录，其余（config 等）原样保留
-rm -rf "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/commands" "$PREFIX/ext" \
+rm -rf "${PREFIX:?}/bin" "${PREFIX:?}/lib" "${PREFIX:?}/commands" "${PREFIX:?}/ext" \
   "$PREFIX/plugins" "$PREFIX/vendor" "$PREFIX/tests" "$PREFIX/docs"
 for _d in bin lib commands ext plugins vendor tests docs; do
   if [ -d "$STAGE/$_d" ]; then

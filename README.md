@@ -1,5 +1,7 @@
 # k8stoolbox
 
+[![CI](https://github.com/yi-nology/k8stoolbox/actions/workflows/ci.yml/badge.svg)](https://github.com/yi-nology/k8stoolbox/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yi-nology/k8stoolbox)](https://github.com/yi-nology/k8stoolbox/releases)
 [![Pages](https://img.shields.io/badge/🌐-使用网站-yi--nology.github.io/k8stoolbox-3fb950)](https://yi-nology.github.io/k8stoolbox/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/yi-nology/k8stoolbox/blob/main/LICENSE)
 [![Bash](https://img.shields.io/badge/bash-3.2%2B-4EAA25)](https://github.com/yi-nology/shellkit)

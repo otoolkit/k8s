@@ -27,12 +27,12 @@ test:
 
 lint:
 	@if command -v shellcheck >/dev/null 2>&1; then \
-	  shellcheck -S warning -x bin/*k8stoolbox lib/*.sh commands/*.sh tests/*.sh; \
+	  shellcheck -S warning -x bin/*k8stoolbox lib/*.sh commands/*.sh tests/*.sh install.sh; \
 	  else echo "shellcheck not installed, skipping"; fi
 
 fmt:
 	@if command -v shfmt >/dev/null 2>&1; then \
-	  shfmt -d -i 2 -ci bin/*k8stoolbox lib/*.sh commands/*.sh tests/*.sh; \
+	  shfmt -d -i 2 -ci bin/*k8stoolbox lib/*.sh commands/*.sh tests/*.sh install.sh; \
 	  else echo "shfmt not installed, skipping"; fi
 
 # 升级与镜像的逻辑在 shellkit 这个命令里，不在库里，所以要一个能跑的 shellkit：

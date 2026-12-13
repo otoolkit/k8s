@@ -29,7 +29,7 @@ jobs:
       - name: Syntax check
         run: |
           set -euo pipefail
-          for f in bin/* lib/*.sh commands/*.sh tests/*.sh ext/*.sh; do
+          for f in install.sh bin/* lib/*.sh commands/*.sh tests/*.sh ext/*.sh; do
             [ -f "$f" ] || continue
             echo "bash -n $f"
             bash -n "$f"
