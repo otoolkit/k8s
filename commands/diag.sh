@@ -19,10 +19,7 @@ cmd_diag() {
     conf_set K8S_NAMESPACE "$__ns" || true
   fi
 
-  if ! k8s_need_tools kubectl; then
-    return "$SK_PRECOND"
-  fi
-
+  # 用法校验先于环境前置（issue#1 同族）：动作名写错不依赖 kubectl
   case "$__scope" in
     pod | node | network | api | all) ;;
     *)
@@ -30,6 +27,10 @@ cmd_diag() {
       return "$SK_USAGE"
       ;;
   esac
+
+  if ! k8s_need_tools kubectl; then
+    return "$SK_PRECOND"
+  fi
 
   if [ -z "$__outdir" ]; then
     k8s_collect_root __outdir
