@@ -73,6 +73,7 @@ ext/*.sh               扩展（自动发现，与内置同权）
 | 升级与部署 | `upgrade` | `precheck/plan/backup/apply/status` |
 | | `deploy` | `preflight/init/join/addon/app` |
 | 健康与排障 | `health` | `all/nodes/pods/pvc/certs/events/quota/api`，`--json` 机器可读 |
+| | `watch` | 持续监控（间隔巡检 + 状态变化告警 + `--json-lines`） |
 | | `diag` | `pod/node/network/api/all` |
 | | `logs` | `collect/pod/events/node` |
 | 清理与空间 | `clean` | `pods/jobs/images/logs`，默认演练 |
@@ -176,13 +177,14 @@ https://yi-nology.github.io/k8stoolbox/llms.txt
 ## 开发
 
 ```bash
-make test        # 5 个测试文件：冒烟/命令/基础层/架构/陷阱守卫
+make test        # 6 个测试文件
 make lint        # shellcheck
 make completion  # bash 补全（含扩展命令）
 ```
 
 加内置命令：复制 `commands/backup.sh`，改 `cmd_<name>` 与末尾 `k8tb_cmd`。
-改行为前先看 [AGENTS.md](AGENTS.md)。
+改行为前先看 [AGENTS.md](AGENTS.md)，贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，
+版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 硬约定（测试里有守卫，违反会红）
 
