@@ -26,6 +26,18 @@ cmd_deploy() {
       ;;
   esac
 
+  # init/join 是高危：--apply 时必须过危险确认
+  if [ -n "$__apply" ]; then
+    case "$__action" in
+      init | join)
+        if ! k8s_confirm_danger "deploy $__action --apply" high; then
+          log_warn "已取消"
+          return 0
+        fi
+        ;;
+    esac
+  fi
+
   case "$__action" in
     preflight)
       deploy_preflight || __rc=$?

@@ -70,14 +70,16 @@ ext/*.sh               扩展（自动发现，与内置同权）
 
 | 组 | 命令 | 作用 |
 |---|---|---|
-| 备份与恢复 | `backup` | `all/etcd/resources/config/list/verify`，产物带 SHA256SUMS |
+| 备份与恢复 | `backup` | `all/etcd/resources/config/list/verify/diff/status/prune` |
 | | `restore` | `etcd/resources/config`，默认演练，`--apply` 才动手 |
+| | `export` | 轻量集群状态导出（YAML 清单，适合 git 管理） |
 | 升级与部署 | `upgrade` | `precheck/plan/backup/apply/status` |
 | | `deploy` | `preflight/init/join/addon/app` |
 | 健康与排障 | `health` | `all/nodes/pods/pvc/certs/events/quota/api`，`--json` 机器可读 |
 | | `watch` | 持续监控（间隔巡检 + 状态变化告警 + `--json-lines`） |
 | | `diag` | `pod/node/network/api/all` |
 | | `logs` | `collect/pod/events/node` |
+| | `audit` | 安全基线审计（RBAC/网络/Pod/Secret/节点） |
 | 清理与空间 | `clean` | `pods/jobs/images/logs`，默认演练 |
 | | `space` | `report/analyze` |
 | 收集与工具 | `collect` | `bundle/list` 一键打包运维现场 |

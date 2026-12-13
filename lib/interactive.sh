@@ -222,12 +222,10 @@ _k8tb_run_interactive() {
   # EOF 透传非 0（issue#4）——不能把「输入流断了」当成正常返回
   ask __args "参数（回车=默认，如: all -o /tmp/x）" "" "" || return $?
 
-  # 风险确认：high 默认拒绝；medium 默认拒绝但文案不同；low 也过一道（可回车跳过）
+  # 风险确认：high 要输入命令名；medium 明确 y；low 回车跳过
   case "$__risk" in
     high)
-      printf '  %b\n' $'\033[1;31m⚠ 高危操作：可能删除资源、改动集群状态或影响业务\033[0m'
-      if ! confirm "确认执行 ${__name}？" n; then
-        log_warn "已取消"
+      if ! k8s_confirm_danger "$__name" high; then
         return 0
       fi
       ;;

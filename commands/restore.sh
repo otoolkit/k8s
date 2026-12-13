@@ -40,6 +40,14 @@ cmd_restore() {
     fi
   fi
 
+  # --apply 真正执行时，加一道危险确认（除非已传 --yes）
+  if [ -n "$__apply" ] && [ -z "$__yes" ]; then
+    if ! k8s_confirm_danger "restore $__action --apply" high; then
+      log_warn "已取消"
+      return 0
+    fi
+  fi
+
   case "$__action" in
     etcd)
       restore_do_etcd "$__dir" "$__apply" || __rc=$?

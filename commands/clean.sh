@@ -33,6 +33,15 @@ cmd_clean() {
   fi
   fs_ensure_dir "$__outdir" 700 || return "$SK_ERR"
 
+  # --apply 才真正删：先看清单，再双重确认
+  if [ -n "$__apply" ]; then
+    log_info "即将清理 ${__action}（清单已生成到 ${__outdir}）"
+    if ! k8s_confirm_danger "clean $__action --apply" high; then
+      log_warn "已取消"
+      return 0
+    fi
+  fi
+
   case "$__action" in
     pods | all) clean_pods "$__apply" "$__outdir" || __rc=$? ;;
   esac

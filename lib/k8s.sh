@@ -457,3 +457,64 @@ k8s_yaml_count() {
   printf '%s\n' "$__n"
   return 0
 }
+
+# k8s_confirm_danger ACTION [LEVEL] —— 危险操作确认
+# LEVEL: high（默认）→ 必须输入 ACTION 原文；medium → 明确输入 y；low → 直接过
+# @exitcode 0 确认通过
+# @exitcode 1 用户拒绝
+# @exitcode 3 非交互且未传 --yes（由调用方保证传了 --yes 时跳过本函数）
+# @stability stable
+k8s_confirm_danger() {
+  local __action=${1:-} __level=${2:-high} __answer="" __prompt=""
+
+  # 已经显式传了 --yes / SHELLKIT_NONINTERACTIVE=1 时，由调用方决定是否跳过
+  if [ "${SHELLKIT_NONINTERACTIVE:-0}" = "1" ]; then
+    log_warn "非交互模式：跳过确认直接执行（危险操作）"
+    return 0
+  fi
+
+  # 非 TTY 且没传 --yes → 拒绝
+  if [ ! -t 0 ]; then
+    log_error "危险操作需要交互确认。脚本里请显式传 --yes"
+    return "$SK_PRECOND"
+  fi
+
+  case "$__level" in
+    high)
+      printf '%b\n' $'\033[1;31m╔══════════════════════════════════════════╗\033[0m'
+      printf '%b\n' $'\033[1;31m║  ⚠  危险操作：'"$__action"$'\033[0m'
+      printf '%b\n' $'\033[1;31m║  这会改动集群状态 / 删除资源 / 影响业务\033[0m'
+      printf '%b\n' $'\033[1;31m╚══════════════════════════════════════════╝\033[0m'
+      printf '  输入 %b%s%b 确认，其他任意内容取消: ' $'\033[1;33m' "$__action" $'\033[0m'
+      if ! IFS= read -r __answer; then
+        return 1
+      fi
+      if [ "$__answer" = "$__action" ]; then
+        log_ok "已确认执行 $__action"
+        return 0
+      fi
+      log_warn "已取消"
+      return 1
+      ;;
+    medium)
+      printf '%b\n' $'\033[1;33m⚠ 中等风险：'"$__action"$' — 将改动集群或文件\033[0m'
+      printf '  确认执行？[y/N]: '
+      if ! IFS= read -r __answer; then
+        return 1
+      fi
+      case "$__answer" in
+        y | Y | yes | YES)
+          log_ok "已确认执行 $__action"
+          return 0
+          ;;
+        *)
+          log_warn "已取消"
+          return 1
+          ;;
+      esac
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+}

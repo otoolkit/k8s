@@ -246,6 +246,11 @@ upgrade_apply() {
       log_warn "已取消"
       return 0
     fi
+    # 第二道：危险操作必须输入命令名
+    if ! k8s_confirm_danger "upgrade apply --to $__to" high; then
+      log_warn "已取消"
+      return 0
+    fi
   fi
 
   log_info "kubeadm upgrade plan"
