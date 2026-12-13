@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+#
+# backup 子命令：离线环境下把集群状态落成可搬运的文件包。
+# 动作（第一个位置参数）：etcd | resources | config | all | list | verify
+# 数据走 stdout，进度走 log_*。
+
+cmd_backup() {
+  local __outdir="" __ns="" __ctx="" __force="" __action=""
+  local __dir="" __rc=0
+
+  cli_opt_init
+  cli_opt __outdir --output-dir -o 1
+  cli_opt __ns --namespace -n 1
+  cli_opt __ctx --context -c 1
+  cli_opt __force --force -f
+  cli_opts "$@" || return $?
+
+  app_conf_load || return $?
+
+  __action=${SK_OPTS_LEFT[0]:-all}
+  if [ -n "$__ns" ]; then
+    conf_set K8S_NAMESPACE "$__ns" || true
+  fi
+  if [ -n "$__ctx" ]; then
+    conf_set K8S_CONTEXT "$__ctx" || true
+  fi
+
+  case "$__action" in
+    list)
+      cmd_backup_list
+      return $?
+      ;;
+    verify)
+      cmd_backup_verify "${SK_OPTS_LEFT[1]:-}"
+      return $?
+      ;;
+    etcd | resources | config | all) ;;
+    *)
+      log_error "未知动作: ${__action}（可用: etcd|resources|config|all|list|verify）"
+      return "$SK_USAGE"
+      ;;
+  esac
+
+  if ! k8s_need_tools kubectl tar; then
+    return "$SK_PRECOND"
+  fi
+
+  if [ -n "$__outdir" ]; then
+    __dir="$__outdir"
+  else
+    k8s_new_backup_dir __dir "$__action" || return $?
+  fi
+  fs_ensure_dir "$__dir" 700 || return "$SK_ERR"
+
+  log_info "备份目录: $__dir"
+
+  case "$__action" in
+    etcd | all)
+      backup_do_etcd "$__dir" || __rc=$?
+      ;;
+  esac
+  case "$__action" in
+    resources | all)
+      backup_do_resources "$__dir" || __rc=$?
+      ;;
+  esac
+  case "$__action" in
+    config | all)
+      backup_do_config "$__dir" || __rc=$?
+      ;;
+  esac
+
+  backup_write_manifest "$__dir" "$__action"
+  log_ok "备份完成: $__dir"
+  printf '%s\n' "$__dir"
+  return "$__rc"
+}
+
+# backup_do_etcd DIR —— etcd 快照（控制面节点本地执行）
+backup_do_etcd() {
+  local __dir=${1:-} __ep="" __cacert="" __cert="" __key=""
+  local __snapshot="$__dir/etcd.snapshot"
+
+  if ! os_has_cmd etcdctl; then
+    log_warn "未找到 etcdctl，跳过 etcd 快照（在控制面节点安装 etcdctl 后重试）"
+    return 0
+  fi
+
+  __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
+  __cacert=$(k8s_conf ETCD_CACERT "/etc/kubernetes/pki/etcd/ca.crt")
+  __cert=$(k8s_conf ETCD_CERT "/etc/kubernetes/pki/etcd/server.crt")
+  __key=$(k8s_conf ETCD_KEY "/etc/kubernetes/pki/etcd/server.key")
+
+  if [ ! -f "$__cacert" ] || [ ! -f "$__cert" ] || [ ! -f "$__key" ]; then
+    log_warn "etcd 证书不全，跳过快照（需在控制面节点执行，或配置 ETCD_CACERT/ETCD_CERT/ETCD_KEY）"
+    return 0
+  fi
+
+  log_info "保存 etcd 快照: $__snapshot"
+  if ! run --no-die etcdctl \
+    --endpoints="$__ep" \
+    --cacert="$__cacert" \
+    --cert="$__cert" \
+    --key="$__key" \
+    snapshot save "$__snapshot"; then
+    log_error "etcd 快照失败"
+    return "$SK_ERR"
+  fi
+
+  # 快照校验：etcdctl snapshot status 存在就用
+  if etcdctl snapshot status "$__snapshot" >/dev/null 2>&1; then
+    log_ok "etcd 快照校验通过"
+  else
+    log_warn "etcdctl snapshot status 不可用，跳过快照自检"
+  fi
+  return 0
+}
+
+# backup_do_resources DIR —— 全量资源 YAML（可按命名空间裁剪）
+backup_do_resources() {
+  local __dir=${1:-} __ns="" __file="" __count=0 __l=""
+  __ns=$(k8s_conf K8S_NAMESPACE "")
+
+  if ! k8s_cluster_reachable; then
+    return "$SK_PRECOND"
+  fi
+
+  if [ -n "$__ns" ]; then
+    __file="$__dir/resources-$__ns.yaml"
+    log_info "导出命名空间 $__ns 的资源"
+    if ! run --no-die k8s_kubectl get all,pvc,configmap,secret,ingress,networkpolicy,serviceaccount,role,rolebinding \
+      -n "$__ns" -o yaml >"$__file"; then
+      log_error "资源导出失败"
+      return "$SK_ERR"
+    fi
+  else
+    __file="$__dir/resources-all.yaml"
+    log_info "导出全集群资源（含所有命名空间）"
+    if ! run --no-die k8s_kubectl get all,pvc,configmap,secret,ingress,networkpolicy,storageclass,clusterrole,clusterrolebinding \
+      --all-namespaces -o yaml >"$__file"; then
+      log_error "资源导出失败"
+      return "$SK_ERR"
+    fi
+  fi
+
+  # 另存一份纯清单，便于 diff 与恢复
+  if k8s_kubectl api-resources --verbs=list -o name >"$__dir/api-resources.txt" 2>/dev/null; then
+    while IFS= read -r __l || [ -n "$__l" ]; do
+      [ -z "$__l" ] && continue
+      __count=$((__count + 1))
+    done <"$__dir/api-resources.txt"
+  fi
+
+  log_ok "资源已写入 ${__file}（api-resources $__count 种）"
+  return 0
+}
+
+# backup_do_config DIR —— kubeconfig / kubeadm 配置 / PKI 目录清单
+backup_do_config() {
+  local __dir=${1:-} __kc="" __kadm="" __pki=""
+  __kc=$(k8s_conf KUBECONFIG "")
+  if [ -z "$__kc" ]; then
+    __kc="${HOME}/.kube/config"
+  fi
+  __kadm=$(k8s_conf KUBEADM_CONF "/etc/kubernetes/kubeadm-config.yaml")
+  __pki=$(k8s_conf KUBEADM_PKI_DIR "/etc/kubernetes/pki")
+
+  if [ -f "$__kc" ]; then
+    fs_atomic_copy "$__kc" "$__dir/kubeconfig" || true
+    chmod 600 "$__dir/kubeconfig" 2>/dev/null || true
+    log_ok "已备份 kubeconfig: $__kc"
+  else
+    log_warn "未找到 kubeconfig（${__kc}）"
+  fi
+
+  if [ -f "$__kadm" ]; then
+    fs_atomic_copy "$__kadm" "$__dir/kubeadm-config.yaml" || true
+    log_ok "已备份 kubeadm 配置"
+  else
+    log_warn "未找到 kubeadm 配置（${__kadm}）"
+  fi
+
+  if [ -d "$__pki" ]; then
+    # 只备份证书与密钥本身，保持相对路径结构
+    if run --no-die tar -czf "$__dir/pki.tar.gz" -C "$(dirname "$__pki")" "$(basename "$__pki")"; then
+      chmod 600 "$__dir/pki.tar.gz" 2>/dev/null || true
+      log_ok "已备份 PKI 目录（权限 600）"
+    else
+      log_warn "PKI 打包失败（通常需要 root）"
+    fi
+  else
+    log_warn "未找到 PKI 目录（${__pki}）"
+  fi
+
+  # 集群概要，恢复时当参照物
+  if k8s_cluster_reachable 2>/dev/null; then
+    {
+      printf '# cluster summary %s\n' "$(date '+%F %T')"
+      k8s_kubectl version 2>/dev/null || true
+      printf '\n# nodes\n'
+      k8s_kubectl get nodes -o wide 2>/dev/null || true
+      printf '\n# namespaces\n'
+      k8s_kubectl get ns 2>/dev/null || true
+    } >"$__dir/cluster-summary.txt"
+    log_ok "已写入 cluster-summary.txt"
+  fi
+  return 0
+}
+
+# backup_write_manifest DIR ACTION —— 写清单与校验和
+backup_write_manifest() {
+  local __dir=${1:-} __action=${2:-} __f="" __sum=""
+  __sum="$__dir/SHA256SUMS"
+  : >"$__sum"
+  for __f in "$__dir"/*; do
+    [ -f "$__f" ] || continue
+    case "$(basename "$__f")" in
+      SHA256SUMS | MANIFEST.txt) continue ;;
+    esac
+    if os_has_cmd shasum; then
+      shasum -a 256 "$__f" >>"$__sum" 2>/dev/null || true
+    elif os_has_cmd sha256sum; then
+      sha256sum "$__f" >>"$__sum" 2>/dev/null || true
+    fi
+  done
+
+  fs_atomic_write "$__dir/MANIFEST.txt" "action=$__action
+created=$(date '+%F %T')
+host=$(hostname 2>/dev/null || echo unknown)
+kube_context=$(k8s_conf K8S_CONTEXT "")
+" 600 || true
+  return 0
+}
+
+# cmd_backup_list —— 列出备份根目录下所有备份
+cmd_backup_list() {
+  local __root="" __d="" __count=0
+  k8s_backup_root __root
+  if [ ! -d "$__root" ]; then
+    log_info "备份根目录不存在: $__root"
+    printf 'total=0\n'
+    return 0
+  fi
+  printf '%s\n' "# backup dir: $__root"
+  printf '%-28s %10s %s\n' "NAME" "SIZE" "FILES"
+  for __d in "$__root"/*; do
+    [ -d "$__d" ] || continue
+    __count=$((__count + 1))
+    printf '%-28s %10s %s\n' \
+      "$(basename "$__d")" \
+      "$(du -sh "$__d" 2>/dev/null | awk '{print $1}')" \
+      "$(ls -1 "$__d" 2>/dev/null | wc -l | tr -d ' ')"
+  done
+  printf 'total=%s\n' "$__count"
+  return 0
+}
+
+# cmd_backup_verify [DIR] —— 校验备份完整性（清单 + SHA256）
+cmd_backup_verify() {
+  local __dir=${1:-} __sum="" __rc=0
+  if [ -z "$__dir" ]; then
+    log_error "用法: k8stoolbox backup verify <备份目录>"
+    return "$SK_USAGE"
+  fi
+  if [ ! -d "$__dir" ]; then
+    log_error "目录不存在: $__dir"
+    return "$SK_PRECOND"
+  fi
+
+  __sum="$__dir/SHA256SUMS"
+  if [ ! -f "$__sum" ]; then
+    log_warn "没有 SHA256SUMS，跳过校验和验证"
+  else
+    log_info "校验 SHA256SUMS"
+    if os_has_cmd shasum; then
+      (cd "$__dir" && shasum -a 256 -c SHA256SUMS) || __rc=$?
+    elif os_has_cmd sha256sum; then
+      (cd "$__dir" && sha256sum -c SHA256SUMS) || __rc=$?
+    else
+      log_warn "没有 shasum/sha256sum，跳过"
+      __rc=0
+    fi
+    if [ "$__rc" -ne 0 ]; then
+      log_error "校验和不匹配: $__dir"
+      return "$SK_VERIFY"
+    fi
+    log_ok "校验和全部通过"
+  fi
+
+  if [ -f "$__dir/etcd.snapshot" ]; then
+    log_info "etcd 快照存在: $(k8s_human_size "$(wc -c <"$__dir/etcd.snapshot" | tr -d ' ' | awk '{print $1 * 1}')")"
+  fi
+  log_ok "备份可用: $__dir"
+  return 0
+}
+
+k8tb_cmd backup "离线备份集群数据（etcd/资源/配置）" "backup [etcd|resources|config|all|list|verify] [-o DIR] [-n NS]" \
+  --group "备份与恢复" --requires "kubectl,tar" --risk medium

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+#
+# k8stoolbox 入口。只做四件事：
+#   定位自身 → 装配（bootstrap 能力 + app 命令/扩展）→ 决定交互还是派发 → 退出
+#
+# 三种用法：
+#   k8stoolbox                    无参数：交互式菜单
+#   k8stoolbox --interactive      同上
+#   k8stoolbox <command> [...]    直接执行（可脚本化）
+#
+# 库在 vendor/shellkit 里，跟着工程走，不依赖本机是否装过 shellkit。
+set -euo pipefail
+
+# 定位自身：先解析软链再取上级目录。
+# 把 bin/k8stoolbox 链进 PATH 时，dirname 会指到软链所在目录，
+# 直接用它会导致库目录找不到 —— 必须顺着软链走到真实文件。
+__self=${BASH_SOURCE[0]}
+while [ -L "$__self" ]; do
+  __linkdir=$(cd -P "$(dirname "$__self")" &>/dev/null && pwd)
+  __self=$(readlink "$__self")
+  case "$__self" in
+    /*) ;;
+    *) __self="$__linkdir/$__self" ;;
+  esac
+done
+APP_ROOT="$(cd -P "$(dirname "$__self")/.." &>/dev/null && pwd)"
+export APP_ROOT
+
+# 基础层（能力 API）→ 应用层（命令 + 扩展）
+. "$APP_ROOT/lib/bootstrap.sh"
+. "$APP_ROOT/lib/app.sh"
+
+# 供 lib/core/cli.sh 生成 usage 前缀；跨文件使用，shellcheck 单文件看不到
+# shellcheck disable=SC2034
+SK_PROG=k8stoolbox
+export SK_PROG
+
+# -V/--version 打印的版本号；从工程 VERSION 文件读，读不到就 dev
+SK_VERSION=$(tr -d '[:space:]' <"$APP_ROOT/VERSION" 2>/dev/null || printf 'dev')
+export SK_VERSION
+
+# ---- 入口分派：交互 / 补全 / 直接执行 ----
+
+# --completion [bash|zsh]：输出本工程的补全脚本（含扩展命令）。
+case "${1:-}" in
+  --completion)
+    shift
+    cli_completion_script "${1:-bash}" || exit "$?"
+    exit 0
+    ;;
+esac
+
+# 无参数或 --interactive/-i：进交互式菜单。
+# 先判断再交给 cli_run，免得 cli_run 把空参数当成「打印用法」。
+case "${1:-}" in
+  '' | --interactive | -i)
+    . "$APP_ROOT/lib/interactive.sh"
+    k8tb_interactive
+    exit $?
+    ;;
+esac
+
+# 直接执行：剩下的交给 CLI 分发器。
+cli_run "$@"

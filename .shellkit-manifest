@@ -1,0 +1,35 @@
+# shellkit manifest v1
+# 生成时的模板版本与文件指纹。shellkit upgrade 用它判断哪些文件能安全覆盖。
+manifest_version=2
+version=1.13.0
+template_version=1.13.0
+name=k8stoolbox
+commands=backup,health
+@var DESCRIPTION=A command line tool
+@var MSG_HELP_TEST=run all tests
+@var MSG_HELP_LINT=shellcheck static analysis
+@var MSG_HELP_FMT=shfmt format check (check only)
+@var MSG_HELP_UPGRADE=upgrade the project to the current template
+@var MSG_HELP_COMPLETION=print the bash completion script
+@var MSG_HELP_VERSION=print the library version used by the project
+@var MSG_HELP_VENDOR=mirror the library into vendor/shellkit
+@var MSG_NO_SHELLKIT=shellkit not found: install one first (shellkit install-self), or keep vendor/shellkit/shellkit in this project
+@var MSG_NO_COMPLETION=cannot generate the completion script: bin/k8stoolbox is missing and no shellkit is available
+@var MSG_COMPLETION_SYSTEM=install to /etc/bash_completion.d/k8stoolbox (system-wide)
+@var MSG_COMPLETION_USER=or ~/.local/share/bash-completion/completions/k8stoolbox (current user only)
+@var MSG_NO_VENDOR=no library copy in this project: run make vendor first
+@var NAME=k8stoolbox
+@var SHELLKIT_VERSION=1.13.0
+@var PROJECT_NAME=k8stoolbox
+@var PROJECT_COMMANDS=backup health
+@var TEMPLATE_VERSION=1.13.0
+@var VENDOR_DIR=vendor/shellkit
+@var CMD=backup
+@file bin/k8stoolbox b30c1895f8a303d55516b715deca10df2b317e4ef2bc950b6c9febbdbff230c8
+@file lib/app.sh 20ca1e36f79cde56c0b7ef7d10e6fbffc8ff7f267cd03cb113aa4de783be94ed
+@file README.md aa62b20b6368dda1edc71be94b50a6314b6d110ed034ce5765a5d4f6433f303e
+@file AGENTS.md 47672fc7b2fc11021945ffd23c4578fe300c13d5b971a8a467f6e6076c439acc
+@file Makefile 0b8a429b972416c1931613e593b80c45c888e8579025dd8121afe21d8192e82a
+@file .shellcheckrc 89ec68887a25b15a8fb73f61c125d36d6f6a11314a07f1be18863ab746d9942d
+@file tests/test_helper.sh 70234338c9bf836121aa14f6e7ef30fce793ea673ffbee4642a18455f18bf01e
+@file tests/run.sh 101514c447080a77c7ba5542f316650974fca34ca84aa1ead097d780d1606159

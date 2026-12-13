@@ -1,0 +1,268 @@
+#!/usr/bin/env bash
+#
+# deploy 子命令：离线环境的集群搭建与应用落地。
+# 动作：preflight | init | join | addon | app
+# 真正执行 kubeadm 的动作默认演练，--apply 才动手。
+
+cmd_deploy() {
+  local __action="" __apply="" __yaml="" __token="" __role="" __rc=0
+
+  cli_opt_init
+  cli_opt __apply --apply -a
+  cli_opt __yaml --file -f 1
+  cli_opt __token --token "" 1
+  cli_opt __role --role "" 1
+  cli_opts "$@" || return $?
+
+  app_conf_load || return $?
+
+  __action=${SK_OPTS_LEFT[0]:-preflight}
+
+  case "$__action" in
+    preflight | init | join | addon | app) ;;
+    *)
+      log_error "未知动作: ${__action}（可用: preflight|init|join|addon|app）"
+      return "$SK_USAGE"
+      ;;
+  esac
+
+  case "$__action" in
+    preflight)
+      deploy_preflight || __rc=$?
+      ;;
+    init)
+      deploy_init "$__apply" || __rc=$?
+      ;;
+    join)
+      deploy_join "$__token" "$__apply" || __rc=$?
+      ;;
+    addon)
+      deploy_addon "$__yaml" "$__apply" || __rc=$?
+      ;;
+    app)
+      deploy_app "$__yaml" "$__apply" || __rc=$?
+      ;;
+  esac
+  return "$__rc"
+}
+
+# deploy_preflight —— 部署前环境体检（本机视角）
+deploy_preflight() {
+  local __mp="" __pct="" __warn="" __swp=""
+  k8s_check_begin "部署前检查"
+
+  # 操作系统与内核
+  if os_has_cmd uname; then
+    k8s_check_ok "内核: $(uname -sr)"
+  fi
+
+  # 必备工具
+  local __t=""
+  for __t in kubectl kubeadm kubelet; do
+    if os_has_cmd "$__t"; then
+      k8s_check_ok "已安装: $__t ($(k8s_tool_version "$__t"))"
+    else
+      k8s_check_fail "缺少: $__t"
+    fi
+  done
+
+  # 容器运行时
+  if os_has_cmd crictl || os_has_cmd docker || os_has_cmd containerd; then
+    k8s_check_ok "容器运行时可用"
+  else
+    k8s_check_fail "未检测到容器运行时（containerd/docker/crictl）"
+  fi
+
+  # swap 必须关（kubeadm 默认要求）
+  __swp=$(awk '/SwapTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo "")
+  if [ -z "$__swp" ]; then
+    k8s_check_skip "swap 检查: 读不到 /proc/meminfo（非 Linux？）"
+  elif [ "${__swp:-0}" -gt 0 ]; then
+    k8s_check_warn "swap 未关闭（kubeadm 需要 swapoff -a 并注释 fstab）"
+  else
+    k8s_check_ok "swap 已关闭"
+  fi
+
+  # 磁盘空间
+  __warn=$(k8s_conf HEALTH_DISK_THRESHOLD "85")
+  for __mp in / /var /var/lib /var/lib/containerd /var/lib/etcd; do
+    [ -d "$__mp" ] || continue
+    __pct=$(k8s_percent_used "$__mp")
+    if [ -z "$__pct" ]; then
+      continue
+    fi
+    if [ "$__pct" -ge "$__warn" ]; then
+      k8s_check_fail "磁盘 ${__mp} 已用 ${__pct}%（阈值 ${__warn}%）"
+    else
+      k8s_check_ok "磁盘 ${__mp} 已用 ${__pct}%"
+    fi
+  done
+
+  # 端口占用：6443 / 2379 / 10250
+  local __port=""
+  for __port in 6443 2379 10250; do
+    if net_wait_port localhost "$__port" 1 2>/dev/null; then
+      k8s_check_warn "端口 $__port 已被占用"
+    else
+      k8s_check_ok "端口 $__port 空闲"
+    fi
+  done
+
+  # 时间同步
+  if os_has_cmd timedatectl; then
+    if timedatectl show -p NTPSynchronized --value 2>/dev/null | grep -qx yes; then
+      k8s_check_ok "时间已同步"
+    else
+      k8s_check_warn "时间未同步（证书校验会出问题）"
+    fi
+  else
+    k8s_check_skip "时间同步: 无 timedatectl"
+  fi
+
+  k8s_check_end
+}
+
+# deploy_init APPLY —— kubeadm init（离线镜像已就位）
+deploy_init() {
+  local __apply=${1:-} __conf="" __pod_cidr=""
+  __conf=$(k8s_conf KUBEADM_CONF "/etc/kubernetes/kubeadm-config.yaml")
+  __pod_cidr=$(k8s_conf POD_CIDR "10.244.0.0/16")
+
+  if [ -f "$__conf" ]; then
+    log_info "使用配置文件: $__conf"
+    if [ -z "$__apply" ]; then
+      printf 'kubeadm init --config %s --upload-certs\n' "$__conf"
+      log_warn "演练模式（加 --apply 执行）"
+      return 0
+    fi
+  else
+    log_info "未找到 ${__conf}，用默认参数（pod CIDR=${__pod_cidr}）"
+    if [ -z "$__apply" ]; then
+      printf 'kubeadm init --pod-network-cidr %s --upload-certs\n' "$__pod_cidr"
+      log_warn "演练模式（加 --apply 执行）"
+      return 0
+    fi
+  fi
+
+  if ! os_has_cmd kubeadm; then
+    log_error "本机没有 kubeadm"
+    return "$SK_PRECOND"
+  fi
+
+  if [ -f "$__conf" ]; then
+    run --no-die kubeadm init --config "$__conf" --upload-certs || return "$SK_ERR"
+  else
+    run --no-die kubeadm init --pod-network-cidr "$__pod_cidr" --upload-certs || return "$SK_ERR"
+  fi
+
+  log_ok "kubeadm init 完成"
+  printf '%s\n' \
+    "# 让普通用户能用 kubectl" \
+    "mkdir -p \$HOME/.kube && cp /etc/kubernetes/admin.conf \$HOME/.kube/config && chown \$(id -u):\$(id -g) \$HOME/.kube/config" \
+    "# 部署 CNI（离线 yaml）:" \
+    "k8stoolbox deploy addon --file /path/to/cni.yaml --apply"
+  return 0
+}
+
+# deploy_join TOKEN APPLY —— 工作节点加入
+deploy_join() {
+  local __token=${1:-} __apply=${2:-} __cmd="" __api="" __hash=""
+  if ! os_has_cmd kubeadm; then
+    log_error "本机没有 kubeadm"
+    return "$SK_PRECOND"
+  fi
+
+  if [ -z "$__token" ]; then
+    __token=$(k8s_conf KUBEADM_TOKEN "")
+  fi
+  if [ -z "$__token" ]; then
+    log_error "缺少 join token（--token 或配置 KUBEADM_TOKEN）。在控制面执行 kubeadm token create --print-join-command 获取"
+    return "$SK_USAGE"
+  fi
+
+  __api=$(k8s_conf KUBEADM_API_SERVER "127.0.0.1:6443")
+  __hash=$(k8s_conf KUBEADM_CA_HASH "sha256:...")
+  __cmd="kubeadm join $__api --token $__token --discovery-token-ca-cert-hash $__hash"
+
+  if [ -z "$__apply" ]; then
+    printf '%s\n' "$__cmd"
+    log_warn "演练模式（加 --apply 执行）"
+    return 0
+  fi
+  run --no-die kubeadm join "$__api" \
+    --token "$__token" \
+    --discovery-token-ca-cert-hash "$__hash" || return "$SK_ERR"
+  log_ok "节点已加入"
+  return 0
+}
+
+# deploy_addon FILE APPLY —— 用离线 yaml 装 CNI / metrics 等附加组件
+deploy_addon() {
+  local __file=${1:-} __apply=${2:-}
+  if [ -z "$__file" ]; then
+    log_error "用法: k8stoolbox deploy addon --file <yaml> [--apply]"
+    return "$SK_USAGE"
+  fi
+  if [ ! -f "$__file" ]; then
+    log_error "文件不存在: $__file"
+    return "$SK_PRECOND"
+  fi
+  if ! k8s_cluster_reachable; then
+    return "$SK_PRECOND"
+  fi
+
+  if [ -z "$__apply" ]; then
+    printf 'kubectl apply -f %s\n' "$__file"
+    log_warn "演练模式（加 --apply 执行）"
+    return 0
+  fi
+  if ! run --no-die k8s_kubectl apply -f "$__file"; then
+    log_error "apply 失败"
+    return "$SK_ERR"
+  fi
+  log_ok "附加组件已 apply: $__file"
+  return 0
+}
+
+# deploy_app FILE APPLY —— 部署业务清单并等待就绪
+deploy_app() {
+  local __file=${1:-} __apply=${2:-} __ns="" __timeout=""
+  __ns=$(k8s_conf K8S_NAMESPACE "default")
+  __timeout=$(k8s_conf DEPLOY_WAIT_TIMEOUT "180")
+
+  if [ -z "$__file" ]; then
+    log_error "用法: k8stoolbox deploy app --file <yaml> [--apply]"
+    return "$SK_USAGE"
+  fi
+  if [ ! -f "$__file" ]; then
+    log_error "文件不存在: $__file"
+    return "$SK_PRECOND"
+  fi
+  if ! k8s_cluster_reachable; then
+    return "$SK_PRECOND"
+  fi
+
+  if [ -z "$__apply" ]; then
+    printf 'kubectl apply -n %s -f %s\n' "$__ns" "$__file"
+    printf 'kubectl wait --for=condition=available --timeout=%ss -n %s deploy --all\n' "$__timeout" "$__ns"
+    log_warn "演练模式（加 --apply 执行）"
+    return 0
+  fi
+
+  if ! run --no-die k8s_kubectl apply -n "$__ns" -f "$__file"; then
+    log_error "apply 失败"
+    return "$SK_ERR"
+  fi
+
+  log_info "等待 Deployment 就绪（最多 ${__timeout}s）"
+  if ! run --no-die k8s_kubectl wait --for=condition=available \
+    --timeout="${__timeout}s" -n "$__ns" deploy --all; then
+    log_warn "等待超时或有 Deployment 未就绪，用 health pods 查看"
+    return "$SK_ERR"
+  fi
+  log_ok "应用已就绪: $__file"
+  return 0
+}
+
+k8tb_cmd deploy "离线部署（preflight/init/join/addon/app）" "deploy [preflight|init|join|addon|app] [--file YAML] [--apply]" \
+  --group "升级与部署" --requires "kubectl" --risk high

@@ -1,0 +1,300 @@
+#!/usr/bin/env bash
+#
+# K8sToolbox 共享层：配置解析、kubectl 包装、检查项记账、目录约定。
+# 约定（与 shellkit 一致）：
+#   - stdout 只给数据；进度与结论说明走 log_*（stderr）
+#   - 出参用 printf -v，不直接改调用方变量
+#   - Bash 3.2 兼容：禁 declare -A / local -n / mapfile / ${v^^} / [[ -v ]]
+#   - 空数组遍历写成 ${arr[@]+"${arr[@]}"}
+
+# ---------- 常量 ----------
+
+# 检查项状态词（人类模式下打印的前缀）
+K8S_ST_OK=" OK "
+K8S_ST_WARN="WARN"
+K8S_ST_FAIL="FAIL"
+K8S_ST_SKIP="SKIP"
+
+# ---------- 配置取值（显式参数 > 环境变量 > 配置文件 > 默认值）----------
+
+# k8s_conf KEY DEFAULT —— 取值并去掉首尾空白
+k8s_conf() {
+  local __key=${1:-} __default=${2:-} __raw=""
+  __raw=$(conf_get_any "$__key" "$__default")
+  str_trim __raw
+  printf '%s\n' "$__raw"
+}
+
+# k8s_context_args OUTVAR —— kubectl 需要的全局参数（--context / --kubeconfig）
+# 出参是一个按空格分隔的参数串；为空表示什么都不加。
+k8s_context_args() {
+  local __tgt=${1:-} __ctx="" __cfg="" __res=""
+  if [ -z "$__tgt" ]; then
+    return "$SK_USAGE"
+  fi
+  __ctx=$(k8s_conf K8S_CONTEXT "")
+  __cfg=$(k8s_conf KUBECONFIG "")
+  if [ -n "$__cfg" ]; then
+    __res="--kubeconfig $__cfg"
+  fi
+  if [ -n "$__ctx" ]; then
+    __res="$__res --context $__ctx"
+  fi
+  str_trim __res
+  printf -v "$__tgt" '%s' "$__res"
+  return 0
+}
+
+# k8s_kubectl [KUBECTL_ARGS...] —— 带上 context/kubeconfig 跑 kubectl
+k8s_kubectl() {
+  local __g="" __g_args=()
+  k8s_context_args __g
+  if [ -n "$__g" ]; then
+    # shellcheck disable=SC2206
+    __g_args=($__g)
+  fi
+  kubectl ${__g_args[@]+"${__g_args[@]}"} "$@"
+}
+
+# k8s_ns_flag OUTVAR —— 命名空间参数串（-n NS）；未配置则为空
+k8s_ns_flag() {
+  local __tgt=${1:-} __ns=""
+  if [ -z "$__tgt" ]; then
+    return "$SK_USAGE"
+  fi
+  __ns=$(k8s_conf K8S_NAMESPACE "")
+  if [ -n "$__ns" ]; then
+    printf -v "$__tgt" '%s' "-n $__ns"
+  else
+    printf -v "$__tgt" '%s' ""
+  fi
+  return 0
+}
+
+# ---------- 前置检查 ----------
+
+# k8s_need_tools TOOL... —— 缺任何一个返回 SK_PRECOND，列出缺哪些
+k8s_need_tools() {
+  local __missing="" __t=""
+  for __t in "$@"; do
+    if ! os_has_cmd "$__t"; then
+      __missing="$__missing $__t"
+    fi
+  done
+  if [ -n "$__missing" ]; then
+    log_error "缺少工具:${__missing}（离线环境请先安装后重试）"
+    return "$SK_PRECOND"
+  fi
+  return 0
+}
+
+# k8s_need_kubectl —— 常用组合
+k8s_need_kubectl() {
+  k8s_need_tools kubectl
+}
+
+# k8s_cluster_reachable —— apiserver 可达性；不可达返回 SK_PRECOND
+k8s_cluster_reachable() {
+  if ! k8s_need_kubectl; then
+    return "$SK_PRECOND"
+  fi
+  if ! run --no-die k8s_kubectl version --request-timeout=10s >/dev/null 2>&1; then
+    log_error "无法连接集群（检查 KUBECONFIG / K8S_CONTEXT / 网络）"
+    return "$SK_PRECOND"
+  fi
+  return 0
+}
+
+# ---------- 路径与时间 ----------
+
+# k8s_ts —— 时间戳（备份目录名用）
+k8s_ts() {
+  date +%Y%m%d%H%M%S
+}
+
+# k8s_backup_root OUTVAR —— 备份根目录（默认 /var/backups/k8stoolbox）
+k8s_backup_root() {
+  local __tgt=${1:-} __d=""
+  if [ -z "$__tgt" ]; then
+    return "$SK_USAGE"
+  fi
+  __d=$(k8s_conf BACKUP_DIR "/var/backups/k8stoolbox")
+  printf -v "$__tgt" '%s' "$__d"
+  return 0
+}
+
+# k8s_collect_root OUTVAR —— 收集产物根目录（默认 /var/tmp/k8stoolbox）
+k8s_collect_root() {
+  local __tgt=${1:-} __d=""
+  if [ -z "$__tgt" ]; then
+    return "$SK_USAGE"
+  fi
+  __d=$(k8s_conf COLLECT_DIR "/var/tmp/k8stoolbox")
+  printf -v "$__tgt" '%s' "$__d"
+  return 0
+}
+
+# k8s_new_backup_dir OUTVAR [TAG] —— 建一个 <root>/<TAG>-<ts> 并把路径写进 OUTVAR
+k8s_new_backup_dir() {
+  local __tgt=${1:-} __tag=${2:-backup} __root="" __dir=""
+  if [ -z "$__tgt" ]; then
+    return "$SK_USAGE"
+  fi
+  k8s_backup_root __root
+  __dir="$__root/$__tag-$(k8s_ts)"
+  fs_ensure_dir "$__dir" 700 || return "$SK_ERR"
+  printf -v "$__tgt" '%s' "$__dir"
+  return 0
+}
+
+# ---------- 检查项记账 ----------
+# 内部计数器以 K8S_CHK_ 前缀暴露，仅供 k8s_check_* 自身读写；
+# 调用方只用 k8s_check_begin / _ok / _warn / _fail / _skip / _end 这一组。
+
+k8s_check_begin() {
+  local __title=${1:-检查}
+  K8S_CHK_OK=0
+  K8S_CHK_WARN=0
+  K8S_CHK_FAIL=0
+  K8S_CHK_SKIP=0
+  K8S_CHK_TITLE="$__title"
+  log_section "$__title"
+  return 0
+}
+
+# k8s_check_note STATE TEXT —— 记一条并打印到 stdout（报告本身就是数据）
+k8s_check_note() {
+  local __state=${1:-} __text=${2:-}
+  case "$__state" in
+    ok)
+      K8S_CHK_OK=$((${K8S_CHK_OK:-0} + 1))
+      printf '[%s] %s\n' "$K8S_ST_OK" "$__text"
+      ;;
+    warn)
+      K8S_CHK_WARN=$((${K8S_CHK_WARN:-0} + 1))
+      printf '[%s] %s\n' "$K8S_ST_WARN" "$__text"
+      ;;
+    fail)
+      K8S_CHK_FAIL=$((${K8S_CHK_FAIL:-0} + 1))
+      printf '[%s] %s\n' "$K8S_ST_FAIL" "$__text"
+      ;;
+    skip)
+      K8S_CHK_SKIP=$((${K8S_CHK_SKIP:-0} + 1))
+      printf '[%s] %s\n' "$K8S_ST_SKIP" "$__text"
+      ;;
+    *)
+      printf '[????] %s\n' "$__text"
+      ;;
+  esac
+  return 0
+}
+
+k8s_check_ok() { k8s_check_note ok "${1:-}"; }
+k8s_check_warn() { k8s_check_note warn "${1:-}"; }
+k8s_check_fail() { k8s_check_note fail "${1:-}"; }
+k8s_check_skip() { k8s_check_note skip "${1:-}"; }
+
+# k8s_check_end —— 打印汇总行；有 FAIL 返回 SK_ERR，只有 WARN 返回 SK_OK
+# （告警不阻断巡检脚本的退出码语义：0=可接受，1=有故障需要处理）
+k8s_check_end() {
+  printf '%s\n' "----- ${K8S_CHK_TITLE:-检查} 汇总: ok=${K8S_CHK_OK:-0} warn=${K8S_CHK_WARN:-0} fail=${K8S_CHK_FAIL:-0} skip=${K8S_CHK_SKIP:-0} -----"
+  if [ "${K8S_CHK_FAIL:-0}" -gt 0 ]; then
+    return "$SK_ERR"
+  fi
+  return 0
+}
+
+# k8s_check_summary_json —— 把本轮检查结果以单行 JSON 输出（stdout）
+k8s_check_summary_json() {
+  printf '{"title":"%s","ok":%s,"warn":%s,"fail":%s,"skip":%s}\n' \
+    "$(k8s_json_escape "${K8S_CHK_TITLE:-}")" \
+    "${K8S_CHK_OK:-0}" "${K8S_CHK_WARN:-0}" \
+    "${K8S_CHK_FAIL:-0}" "${K8S_CHK_SKIP:-0}"
+  return 0
+}
+
+# ---------- 小工具 ----------
+
+# k8s_json_escape STR —— JSON 字符串转义（只处理控制字符、反斜杠与引号）
+k8s_json_escape() {
+  local __s=${1:-}
+  __s=$(printf '%s' "$__s" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t' '  ')
+  printf '%s' "$__s"
+}
+
+# k8s_count_lines —— 从 stdin 数行数，空输入算 0
+k8s_count_lines() {
+  local __n=0 __l=""
+  while IFS= read -r __l || [ -n "$__l" ]; do
+    __n=$((__n + 1))
+  done
+  printf '%s\n' "$__n"
+  return 0
+}
+
+# k8s_have_line TEXT —— stdin 里有没有完全匹配 TEXT 的行（0=有）
+k8s_have_line() {
+  local __want=${1:-} __l=""
+  while IFS= read -r __l || [ -n "$__l" ]; do
+    if [ "$__l" = "$__want" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# k8s_is_number V —— 是十进制数字返回 0
+k8s_is_number() {
+  case "${1:-}" in
+    '' | *[!0-9]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+# k8s_tool_version CMD —— 工具版本号（kubectl/kubeadm 等各家参数不一致，逐个试）
+k8s_tool_version() {
+  local __c=${1:-} __line=""
+  if [ -z "$__c" ] || ! os_has_cmd "$__c"; then
+    printf '\n'
+    return 1
+  fi
+  __line=$("$__c" --version 2>/dev/null | head -1)
+  if [ -z "$__line" ]; then
+    __line=$("$__c" version --client 2>/dev/null | head -1)
+  fi
+  if [ -z "$__line" ]; then
+    __line=$("$__c" -v 2>/dev/null | head -1)
+  fi
+  printf '%s\n' "${__line:-?}"
+  return 0
+}
+
+# k8s_percent_used MOUNTPOINT —— 磁盘已用百分比（整数）；取不到输出空
+k8s_percent_used() {
+  local __mp=${1:-} __p=""
+  __p=$(df -P "$__mp" 2>/dev/null | awk 'NR==2 {gsub(/%/,"",$5); print $5}')
+  if k8s_is_number "$__p"; then
+    printf '%s\n' "$__p"
+    return 0
+  fi
+  printf '\n'
+  return 1
+}
+
+# k8s_human_size BYTES —— 人类可读大小
+k8s_human_size() {
+  local __b=${1:-0} __u=0
+  k8s_is_number "$__b" || __b=0
+  while [ "$__b" -ge 1024 ] && [ "$__u" -lt 4 ]; do
+    __b=$((__b / 1024))
+    __u=$((__u + 1))
+  done
+  case "$__u" in
+    0) printf '%sB\n' "$__b" ;;
+    1) printf '%sK\n' "$__b" ;;
+    2) printf '%sM\n' "$__b" ;;
+    3) printf '%sG\n' "$__b" ;;
+    *) printf '%sT\n' "$__b" ;;
+  esac
+  return 0
+}

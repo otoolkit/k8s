@@ -1,0 +1,42 @@
+# k8stoolbox 配置样例。
+# 复制成 config 后修改；conf_set 会以 600 权限原子写入。
+# 取值优先级：显式参数 > 环境变量 > 本文件 > 内置默认值。
+
+# ---- 集群连接 ----
+# KUBECONFIG=/etc/kubernetes/admin.conf
+# K8S_CONTEXT=prod-cluster
+K8S_NAMESPACE=default
+
+# ---- 备份 ----
+BACKUP_DIR=/var/backups/k8stoolbox
+# COLLECT_DIR=/var/tmp/k8stoolbox
+# COLLECT_KEEP=7
+
+# ---- etcd（控制面节点上执行时才需要）----
+ETCD_ENDPOINTS=https://127.0.0.1:2379
+ETCD_CACERT=/etc/kubernetes/pki/etcd/ca.crt
+ETCD_CERT=/etc/kubernetes/pki/etcd/server.crt
+ETCD_KEY=/etc/kubernetes/pki/etcd/server.key
+# ETCD_RESTORE_DIR=/var/lib/etcd-restore
+
+# ---- kubeadm / PKI ----
+# KUBEADM_CONF=/etc/kubernetes/kubeadm-config.yaml
+# KUBEADM_PKI_DIR=/etc/kubernetes/pki
+# KUBEADM_TOKEN=
+# KUBEADM_API_SERVER=127.0.0.1:6443
+# KUBEADM_CA_HASH=sha256:...
+# POD_CIDR=10.244.0.0/16
+
+# ---- 健康巡检阈值 ----
+HEALTH_CPU_THRESHOLD=85
+HEALTH_MEM_THRESHOLD=85
+HEALTH_DISK_THRESHOLD=85
+HEALTH_QUOTA_THRESHOLD=90
+HEALTH_CERT_WARN_DAYS=30
+HEALTH_RESTART_THRESHOLD=5
+HEALTH_EVENT_LIMIT=20
+
+# ---- 其它 ----
+LOG_TAIL_LINES=500
+# DEPLOY_WAIT_TIMEOUT=180
+# CONTAINER_LOG_DIR=/var/log/containers

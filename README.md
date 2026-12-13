@@ -1,0 +1,157 @@
+# k8stoolbox
+
+离线可用、可交互、可扩展的 Kubernetes 运维工具箱 —— 也可以被别的工程**当基础库引用**。
+
+一套 shell 覆盖**备份、恢复、升级、部署、健康巡检、日志排障、清理、空间分析、现场打包**，
+面向没有外网的机房与堡垒机环境。用 [shellkit](https://github.com/yi-nology/shellkit) 装配：
+日志走 stderr、失败有固定退出码、写文件原子、Bash 3.2+ 兼容（macOS 自带 bash 直接跑）。
+
+## 三种用法
+
+```bash
+k8stoolbox                     # 无参数 → 交互式菜单（分组/向导/风险确认）
+k8stoolbox --interactive       # 同上
+k8stoolbox health all          # 直接执行（可脚本化、可接 cron）
+```
+
+```bash
+. vendor/k8stoolbox/lib/bootstrap.sh   # 别的工程引用它 → 只拿能力，不带界面
+k8s_kubectl get nodes
+```
+
+## 架构
+
+分层自下而上，每层只认下一层的接口：
+
+```
+vendor/shellkit        通用 Bash 能力（日志/配置/原子写/重试/锁/CLI 框架）
+   ↑
+lib/bootstrap.sh       ★ 基础层入口（别人引用的就是这层）
+  ├─ lib/k8s.sh          K8s 领域 API（kubectl 包装、备份路径、巡检记账）
+  └─ lib/registry.sh     命令元数据（分组 / 依赖工具 / 风险等级 / 来源）
+   ↑
+lib/app.sh             应用装配：配置 + 内置命令 + ext/ 扩展发现
+lib/interactive.sh     交互式前端（菜单 → 命令页 → 确认 → 派发）
+   ↑
+bin/k8stoolbox         入口：直接执行 / 交互 / embed
+commands/*.sh          内置命令（走同一套 k8tb_cmd 注册）
+ext/*.sh               扩展（自动发现，与内置同权）
+```
+
+**稳定性边界**：`k8s_*` / `k8tb_*` 是公开 API（`k8stoolbox api` 查完整清单），
+破坏性改动会升 `K8TB_API_VERSION`；`_k8tb_*` / `_sk_*` 是内部实现，不承诺兼容。
+
+## 命令一览
+
+| 组 | 命令 | 作用 |
+|---|---|---|
+| 备份与恢复 | `backup` | `all/etcd/resources/config/list/verify`，产物带 SHA256SUMS |
+| | `restore` | `etcd/resources/config`，默认演练，`--apply` 才动手 |
+| 升级与部署 | `upgrade` | `precheck/plan/backup/apply/status` |
+| | `deploy` | `preflight/init/join/addon/app` |
+| 健康与排障 | `health` | `all/nodes/pods/pvc/certs/events/quota/api`，`--json` 机器可读 |
+| | `diag` | `pod/node/network/api/all` |
+| | `logs` | `collect/pod/events/node` |
+| 清理与空间 | `clean` | `pods/jobs/images/logs`，默认演练 |
+| | `space` | `report/analyze` |
+| 收集与工具 | `collect` | `bundle/list` 一键打包运维现场 |
+| | `cheat` `doctor` `version` | 速查卡 / 自检 / 版本 |
+| 扩展与基础 | `extend` | `list/path/new/doc` 扩展管理 |
+| | `embed` | `to DIR|api` 嵌出基础库到别的工程 |
+| | `api` | 打印公开 API 文档 |
+
+## 扩展：给别人留的钩子
+
+放一个 `*.sh` 进扩展目录就自动加载，命令出现在帮助、补全和交互菜单里：
+
+```bash
+k8stoolbox extend new mytool        # 生成骨架
+$EDITOR ~/.k8stoolbox/ext/mytool.sh
+k8stoolbox extend list              # 确认已加载
+k8stoolbox extend doc               # 开发要点
+```
+
+查找顺序：`$K8TB_HOME/ext` → `$K8TB_EXT_DIR` → `~/.k8stoolbox/ext`。
+
+扩展文件的全部内容（最小模板）：
+
+```bash
+cmd_mytool() {
+  cli_opt_init; cli_opt __who --who -w 1; cli_opts "$@" || return $?
+  printf 'hello %s\n' "${__who:-world}"
+  return "$SK_OK"
+}
+k8tb_cmd mytool "描述" "mytool [--who NAME]" \
+  --group "其它" --requires "kubectl" --risk low
+```
+
+扩展能用基础层全部 API（`k8s_*` / `k8tb_*` / shellkit 的 `log_*` `conf_*` `fs_*` `run`），
+与内置命令同权。
+
+## 引用：让 K8sToolbox 成为基础
+
+```bash
+k8stoolbox embed to /path/to/your-project
+```
+
+落盘 `vendor/k8stoolbox/`（lib + shellkit + API.md），对方一行接入：
+
+```bash
+. "$(dirname "$0")/vendor/k8stoolbox/lib/bootstrap.sh"
+k8s_need_kubectl || exit $?
+k8s_kubectl get nodes
+```
+
+升级：在有网机器上更新 K8sToolbox 后 `embed to <工程> --force`。
+
+## 典型工作流
+
+```bash
+# 每天巡检
+k8stoolbox health all            # 0=无故障，1=有 FAIL
+k8stoolbox space report
+
+# 出事了先取材
+k8stoolbox collect bundle -o /tmp/incident
+
+# 升级
+k8stoolbox upgrade precheck
+k8stoolbox backup all
+k8stoolbox upgrade plan --to v1.30.0
+
+# 清理（先演练）
+k8stoolbox clean pods
+k8stoolbox clean pods --apply
+```
+
+## 配置
+
+`cp config.example config`。取值优先级（硬约定）：**显式参数 > 环境变量 > config > 默认值**。
+
+## 退出码（全工具箱统一）
+
+| 码 | 含义 | 码 | 含义 |
+|---|---|---|---|
+| 0 | 成功（巡检：无故障） | 3 | 前置不满足（缺工具/不可达） |
+| 1 | 一般错误（巡检：有 FAIL） | 4 | 网络失败 |
+| 2 | 用法错 | 5 | 校验失败（SHA256） |
+
+## 开发
+
+```bash
+make test        # 5 个测试文件：冒烟/命令/基础层/架构/陷阱守卫
+make lint        # shellcheck
+make completion  # bash 补全（含扩展命令）
+```
+
+加内置命令：复制 `commands/backup.sh`，改 `cmd_<name>` 与末尾 `k8tb_cmd`。
+改行为前先看 [AGENTS.md](AGENTS.md)。
+
+## 硬约定（测试里有守卫，违反会红）
+
+1. stdout 只给数据，日志一律 `log_*`（stderr）。
+2. 出参用 `printf -v`，别用保留名（`__out` `__v` `__n` …）。
+3. 取值统一走 `conf_get_any`；写文件用 `fs_atomic_*`。
+4. Bash 3.2：禁 `declare -A` `local -n` `mapfile` `${v^^}` `[[ -v ]]`；
+   空数组写 `${arr[@]+"${arr[@]}"}`；`$var` 后面紧跟中文时必须写 `${var}`。
+5. `cli_opt VAR LONG 1` 是错的（`1` 会当短选项）——写 `cli_opt VAR LONG "" 1`。

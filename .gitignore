@@ -1,0 +1,11 @@
+# 本地配置（可能含集群凭据，不进库）
+/config
+
+# 测试与构建产物
+*.log
+*.tmp
+*.bak
+.DS_Store
+
+# 收集/备份产物
+/reports/*.tar.gz
