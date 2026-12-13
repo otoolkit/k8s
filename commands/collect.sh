@@ -45,6 +45,8 @@ collect_bundle() {
   __stage="$__parent/bundle-src-$(k8s_ts)"
   __tar="$__parent/bundle-$(k8s_ts).tar.gz"
   fs_ensure_dir "$__stage" 700 || return "$SK_ERR"
+  # 打包失败时清理暂存目录，不留半成品
+  trap_push "rm -rf '$__stage'"
 
   log_info "开始打包现场: $__stage"
 

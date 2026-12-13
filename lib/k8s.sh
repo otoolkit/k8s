@@ -204,29 +204,38 @@ k8s_check_begin() {
 }
 
 # k8s_check_note STATE TEXT —— 记一条并打印到 stdout（报告本身就是数据）
+# 彩色：尊重 shellkit 的 SHELLKIT_COLOR（auto/on/off），NO_COLOR 环境变量也认
 k8s_check_note() {
-  local __state=${1:-} __text=${2:-}
+  local __state=${1:-} __text=${2:-} __label="" __color="" __reset=""
+  if [ "${SK_COLOR_ON:-0}" = "1" ]; then
+    __reset=$'\033[0m'
+  fi
   case "$__state" in
     ok)
       K8S_CHK_OK=$((${K8S_CHK_OK:-0} + 1))
-      printf '[%s] %s\n' "$K8S_ST_OK" "$__text"
+      __label="$K8S_ST_OK"
+      [ "${SK_COLOR_ON:-0}" = "1" ] && __label=$'\033[1;32m'"$__label"$__reset
       ;;
     warn)
       K8S_CHK_WARN=$((${K8S_CHK_WARN:-0} + 1))
-      printf '[%s] %s\n' "$K8S_ST_WARN" "$__text"
+      __label="$K8S_ST_WARN"
+      [ "${SK_COLOR_ON:-0}" = "1" ] && __label=$'\033[1;33m'"$__label"$__reset
       ;;
     fail)
       K8S_CHK_FAIL=$((${K8S_CHK_FAIL:-0} + 1))
-      printf '[%s] %s\n' "$K8S_ST_FAIL" "$__text"
+      __label="$K8S_ST_FAIL"
+      [ "${SK_COLOR_ON:-0}" = "1" ] && __label=$'\033[1;31m'"$__label"$__reset
       ;;
     skip)
       K8S_CHK_SKIP=$((${K8S_CHK_SKIP:-0} + 1))
-      printf '[%s] %s\n' "$K8S_ST_SKIP" "$__text"
+      __label="$K8S_ST_SKIP"
+      [ "${SK_COLOR_ON:-0}" = "1" ] && __label=$'\033[1;36m'"$__label"$__reset
       ;;
     *)
-      printf '[????] %s\n' "$__text"
+      __label="[????]"
       ;;
   esac
+  printf '[%s] %s\n' "$__label" "$__text"
   return 0
 }
 
@@ -238,7 +247,14 @@ k8s_check_skip() { k8s_check_note skip "${1:-}"; }
 # k8s_check_end —— 打印汇总行；有 FAIL 返回 SK_ERR，只有 WARN 返回 SK_OK
 # （告警不阻断巡检脚本的退出码语义：0=可接受，1=有故障需要处理）
 k8s_check_end() {
-  printf '%s\n' "----- ${K8S_CHK_TITLE:-检查} 汇总: ok=${K8S_CHK_OK:-0} warn=${K8S_CHK_WARN:-0} fail=${K8S_CHK_FAIL:-0} skip=${K8S_CHK_SKIP:-0} -----"
+  local __ok_c="" __warn_c="" __fail_c="" __reset=""
+  if [ "${SK_COLOR_ON:-0}" = "1" ]; then
+    __reset=$'\033[0m'
+    __ok_c=$'\033[1;32m'
+    __warn_c=$'\033[1;33m'
+    __fail_c=$'\033[1;31m'
+  fi
+  printf '%s\n' "----- ${K8S_CHK_TITLE:-检查} 汇总: ${__ok_c}ok=${K8S_CHK_OK:-0}${__reset} ${__warn_c}warn=${K8S_CHK_WARN:-0}${__reset} ${__fail_c}fail=${K8S_CHK_FAIL:-0}${__reset} skip=${K8S_CHK_SKIP:-0} -----"
   if [ "${K8S_CHK_FAIL:-0}" -gt 0 ]; then
     return "$SK_ERR"
   fi
@@ -354,5 +370,82 @@ k8s_suggest_action() {
   else
     log_error "未知动作: ${__bad}（可用: $*）"
   fi
+  return 0
+}
+
+# k8s_yaml_check FILE —— 校验 YAML 语法
+# 优先 yq，其次 python3，最后用 kubectl 自带的 dry-run
+# @exitcode 0 合法
+# @exitcode 1 语法错误
+# @exitcode 3 没有可用的校验工具
+# @stability stable
+k8s_yaml_check() {
+  local __file=${1:-} __rc=0
+  if [ -z "$__file" ] || [ ! -f "$__file" ]; then
+    log_error "YAML 文件不存在: ${__file:-（未提供）}"
+    return "$SK_USAGE"
+  fi
+
+  # 空文件也算合法（无内容）
+  if [ ! -s "$__file" ]; then
+    return 0
+  fi
+
+  # yq 最可靠
+  if os_has_cmd yq; then
+    if yq eval '.' "$__file" >/dev/null 2>&1; then
+      return 0
+    else
+      log_error "YAML 语法错误: $__file"
+      yq eval '.' "$__file" 2>&1 | head -3 >&2
+      return 1
+    fi
+  fi
+
+  # python3 + PyYAML
+  if os_has_cmd python3; then
+    if python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$__file" 2>/dev/null; then
+      return 0
+    else
+      # 区分「没装 PyYAML」和「语法错」
+      if python3 -c "import yaml" 2>/dev/null; then
+        log_error "YAML 语法错误: $__file"
+        python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$__file" 2>&1 | head -3 >&2
+        return 1
+      fi
+      # 没有 PyYAML，退化到 kubectl
+    fi
+  fi
+
+  # kubectl dry-run 兜底（只对 K8s 清单有效）
+  if os_has_cmd kubectl; then
+    if kubectl apply --dry-run=client -f "$__file" >/dev/null 2>&1; then
+      return 0
+    else
+      log_error "YAML 校验失败（kubectl dry-run）: $__file"
+      kubectl apply --dry-run=client -f "$__file" 2>&1 | head -3 >&2
+      return 1
+    fi
+  fi
+
+  log_warn "没有 yq/python3/kubectl，跳过 YAML 校验"
+  return 0
+}
+
+# k8s_yaml_count FILE —— 统计 YAML 里的文档数（--- 分隔）
+k8s_yaml_count() {
+  local __file=${1:-} __n=0
+  if [ ! -f "$__file" ]; then
+    printf '0\n'
+    return 1
+  fi
+  # 统计 --- 分隔符数量；文件非空则至少 1 个文档
+  __n=$(grep -c '^---' "$__file" 2>/dev/null || true)
+  __n=${__n:-0}
+  case "$__n" in '' | *[!0-9]*) __n=0 ;; esac
+  if [ -s "$__file" ]; then
+    __n=$((__n + 1))
+  fi
+  printf '%s\n' "$__n"
   return 0
 }

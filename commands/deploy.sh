@@ -239,14 +239,27 @@ deploy_addon() {
     log_error "文件不存在: $__file"
     return "$SK_PRECOND"
   fi
-  if ! k8s_cluster_reachable; then
-    return "$SK_PRECOND"
-  fi
 
+  # 演练模式：先校验 YAML（不需要集群），再给命令
   if [ -z "$__apply" ]; then
-    printf 'kubectl apply -f %s\n' "$__file"
+    if ! k8s_yaml_check "$__file"; then
+      log_error "YAML 校验失败，拒绝演练"
+      return "$SK_VERIFY"
+    fi
+    local __docs=""
+    __docs=$(k8s_yaml_count "$__file")
+    printf 'kubectl apply -f %s  # %s 个文档\n' "$__file" "$__docs"
     log_warn "演练模式（加 --apply 执行）"
     return 0
+  fi
+
+  # 真执行：校验 YAML + 集群可达
+  if ! k8s_yaml_check "$__file"; then
+    log_error "YAML 校验失败，拒绝执行"
+    return "$SK_VERIFY"
+  fi
+  if ! k8s_cluster_reachable; then
+    return "$SK_PRECOND"
   fi
   if ! run --no-die k8s_kubectl apply -f "$__file"; then
     log_error "apply 失败"
@@ -270,17 +283,29 @@ deploy_app() {
     log_error "文件不存在: $__file"
     return "$SK_PRECOND"
   fi
-  if ! k8s_cluster_reachable; then
-    return "$SK_PRECOND"
-  fi
 
+  # 演练模式：先校验 YAML（不需要集群）
   if [ -z "$__apply" ]; then
-    printf 'kubectl apply -n %s -f %s\n' "$__ns" "$__file"
+    if ! k8s_yaml_check "$__file"; then
+      log_error "YAML 校验失败，拒绝演练"
+      return "$SK_VERIFY"
+    fi
+    local __docs=""
+    __docs=$(k8s_yaml_count "$__file")
+    printf 'kubectl apply -n %s -f %s  # %s 个文档\n' "$__ns" "$__file" "$__docs"
     printf 'kubectl wait --for=condition=available --timeout=%ss -n %s deploy --all\n' "$__timeout" "$__ns"
     log_warn "演练模式（加 --apply 执行）"
     return 0
   fi
 
+  # 真执行：校验 YAML + 集群可达
+  if ! k8s_yaml_check "$__file"; then
+    log_error "YAML 校验失败，拒绝执行"
+    return "$SK_VERIFY"
+  fi
+  if ! k8s_cluster_reachable; then
+    return "$SK_PRECOND"
+  fi
   if ! run --no-die k8s_kubectl apply -n "$__ns" -f "$__file"; then
     log_error "apply 失败"
     return "$SK_ERR"

@@ -197,7 +197,14 @@ _k8tb_run_interactive() {
   printf '  %s\n' "$__desc"
   [ -n "$__usage" ] && printf '  用法: %s\n' "$__usage"
   [ -n "$__req" ] && printf '  依赖: %s\n' "$__req"
-  printf '  风险: %s\n' "$__risk"
+  # 风险等级彩色显示
+  local __risk_disp=""
+  case "$__risk" in
+    high) __risk_disp=$'\033[1;31m'"high（高危）"$'\033[0m' ;;
+    medium) __risk_disp=$'\033[1;33m'"medium（中等）"$'\033[0m' ;;
+    *) __risk_disp=$'\033[1;32m'"low（安全）"$'\033[0m' ;;
+  esac
+  printf '  风险: %b\n' "$__risk_disp"
   printf '  ──────────────────────────────────────\n'
 
   # 依赖检查：缺工具直接说清楚，别跑到一半死
@@ -212,13 +219,15 @@ _k8tb_run_interactive() {
   # 风险确认：high 默认拒绝；medium 默认拒绝但文案不同；low 也过一道（可回车跳过）
   case "$__risk" in
     high)
-      if ! confirm "这是高危操作，确认执行 ${__name}？" n; then
+      printf '  %b\n' $'\033[1;31m⚠ 高危操作：可能删除资源、改动集群状态或影响业务\033[0m'
+      if ! confirm "确认执行 ${__name}？" n; then
         log_warn "已取消"
         return 0
       fi
       ;;
     medium)
-      if ! confirm "将改动集群/文件，确认执行 ${__name}？" n; then
+      printf '  %b\n' $'\033[1;33m⚠ 将改动集群或文件系统\033[0m'
+      if ! confirm "确认执行 ${__name}？" n; then
         log_warn "已取消"
         return 0
       fi

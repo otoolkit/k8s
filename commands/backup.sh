@@ -166,7 +166,14 @@ backup_do_resources() {
     done <"$__dir/api-resources.txt"
   fi
 
-  log_ok "资源已写入 ${__file}（api-resources $__count 种）"
+  # 校验导出的 YAML 语法
+  if k8s_yaml_check "$__file"; then
+    local __docs=""
+    __docs=$(k8s_yaml_count "$__file")
+    log_ok "资源已写入 ${__file}（${__docs} 个文档，api-resources $__count 种）"
+  else
+    log_warn "YAML 校验未通过，备份文件可能不完整: $__file"
+  fi
   return 0
 }
 
