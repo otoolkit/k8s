@@ -23,17 +23,30 @@ assert_exit_code 2 "$ENTRY" health nosuchsub --json
 
 # ================= #2 --verbose =================
 
+# 用 stub kubectl：断言必须与「机器装没装 kubectl」无关
+# （CI 的 macOS runner 没有 kubectl，真 kubectl 会让这组用例整个失效）
+STUB="$TEST_TMP_ROOT/stubbin"
+mkdir -p "$STUB"
+cat >"$STUB/kubectl" <<'EOF'
+#!/bin/sh
+case "${1:-}" in
+  version) echo "Client Version: v0.0.0-stub" ;;
+esac
+exit 0
+EOF
+chmod +x "$STUB/kubectl"
+
 # CASE: --verbose 产出 [DEBUG] 且能看到 kubectl 调用
-err=$("$ENTRY" --verbose health all 2>&1 >/dev/null)
+err=$(PATH="$STUB:$PATH" "$ENTRY" --verbose health all 2>&1 >/dev/null)
 assert_contains "$err" "[DEBUG]" "--verbose must emit DEBUG lines"
 assert_contains "$err" "kubectl" "debug line should show the kubectl call"
 
 # CASE: 不带 --verbose 时没有任何 [DEBUG]
-err=$("$ENTRY" health all 2>&1 >/dev/null)
+err=$(PATH="$STUB:$PATH" "$ENTRY" health all 2>&1 >/dev/null)
 assert_not_contains "$err" "[DEBUG]" "no DEBUG output without --verbose"
 
 # CASE: --verbose 不污染 stdout（stdout 仍是纯数据）
-out=$("$ENTRY" --verbose health all 2>/dev/null)
+out=$(PATH="$STUB:$PATH" "$ENTRY" --verbose health all 2>/dev/null)
 assert_not_contains "$out" "[DEBUG]" "DEBUG must not leak to stdout"
 
 # ================= #3 文档清单一致性 =================
