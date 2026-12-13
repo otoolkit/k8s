@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # backup 子命令：离线环境下把集群状态落成可搬运的文件包。
-# 动作（第一个位置参数）：etcd | resources | config | all | list | verify | diff | status | preflight | schedule
+# 动作（第一个位置参数）：etcd | resources | config | all | list | verify | diff | status | preflight | schedule | prune
 # 数据走 stdout，进度走 log_*。
 
 cmd_backup() {
@@ -54,9 +54,13 @@ cmd_backup() {
       cmd_backup_schedule
       return $?
       ;;
+    prune)
+      cmd_backup_prune "${SK_OPTS_LEFT[1]:-}" || return $?
+      return $?
+      ;;
     etcd | resources | config | all) ;;
     *)
-      k8s_suggest_action "${__action}" etcd resources config all list verify diff status preflight schedule
+      k8s_suggest_action "${__action}" etcd resources config all list verify diff status preflight schedule prune
       return "$SK_USAGE"
       ;;
   esac
@@ -350,7 +354,7 @@ cmd_backup_verify() {
   return 0
 }
 
-k8tb_cmd backup "离线备份集群数据（etcd/资源/配置）" "backup [etcd|resources|config|all|list|verify] [-o DIR] [-n NS]" \
+k8tb_cmd backup "离线备份集群数据（etcd/资源/配置）" "backup [etcd|resources|config|all|list|verify|diff|status|preflight|schedule|prune] [-o DIR]" \
   --group "备份与恢复" --requires "kubectl,tar" --risk medium
 
 # help_backup —— per-command --help
@@ -372,6 +376,7 @@ k8stoolbox backup — 离线备份集群数据
   status      备份总览：数量、年龄、完整性
   preflight   备份前预检（工具/磁盘/集群/目录）
   schedule    生成 cron/systemd timer 定时备份配置
+  prune       按保留策略清理旧备份（默认保留最近 7 个）
 
 选项:
   -o, --output-dir DIR   输出目录（默认 BACKUP_DIR/<action>-<时间戳>）
@@ -719,5 +724,70 @@ cmd_backup_schedule() {
   printf '  %s\n' "find $__dir -maxdepth 1 -type d -name '*-*' | sort -r | tail -n +$((__keep + 1)) | xargs rm -rf"
 
   log_ok "cron 配置已生成（按需修改路径后使用）"
+  return 0
+}
+
+# cmd_backup_prune [KEEP] —— 按保留策略清理旧备份
+# KEEP 默认用配置 BACKUP_KEEP（默认 7），也可命令行指定
+cmd_backup_prune() {
+  local __keep=${1:-} __root="" __count=0 __removed=0
+  local __dry=0
+
+  if [ -z "$__keep" ]; then
+    __keep=$(k8s_conf BACKUP_KEEP "7")
+  fi
+  # 非正整数保护
+  case "$__keep" in
+    '' | *[!0-9]* | 0)
+      log_error "保留份数必须是正整数: $__keep"
+      return "$SK_USAGE"
+      ;;
+  esac
+
+  k8s_backup_root __root
+  if [ ! -d "$__root" ]; then
+    log_info "备份根目录不存在: ${__root}（无需清理）"
+    return 0
+  fi
+
+  # 按名字排序（时间戳命名天然有序），只保留最新 KEEP 个
+  local __list=""
+  __list=$(ls -1d "$__root"/*/ 2>/dev/null | sort -r)
+  __count=$(printf '%s\n' "$__list" | grep -c '/' || true)
+
+  if [ "$__count" -le "$__keep" ]; then
+    log_ok "共 $__count 个备份，未超过保留数 ${__keep}，无需清理"
+    return 0
+  fi
+
+  local __to_remove=$((__count - __keep)) __i=0 __d
+  log_section "备份清理"
+  printf '  保留: %s 个（最新）\n' "$__keep"
+  printf '  清理: %s 个（最旧）\n\n' "$__to_remove"
+
+  # sort -r 最新在前：跳过前 __keep 个（保留），删后面的
+  while IFS= read -r __d; do
+    [ -z "$__d" ] && continue
+    __i=$((__i + 1))
+    if [ "$__i" -gt "$__keep" ]; then
+      local __name __size
+      __name=$(basename "$__d")
+      __size=$(du -sh "$__d" 2>/dev/null | awk '{print $1}')
+      if [ -n "${DRY_RUN:-}" ] || [ "${SHELLKIT_DRY_RUN:-0}" = "1" ]; then
+        printf '  [dry-run] 将删除 %s (%s)\n' "$__name" "$__size"
+      else
+        log_info "删除 $__name ($__size)"
+        rm -rf "$__d"
+        __removed=$((__removed + 1))
+      fi
+    fi
+  done <<<"$__list"
+
+  printf '\n'
+  if [ "$__removed" -gt 0 ] || [ -n "${DRY_RUN:-}" ] || [ "${SHELLKIT_DRY_RUN:-0}" = "1" ]; then
+    log_ok "清理完成：删除 $__removed 个，保留 $__keep 个"
+  else
+    log_ok "清理完成：保留 $__keep 个"
+  fi
   return 0
 }
