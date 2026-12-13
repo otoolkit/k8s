@@ -19,24 +19,15 @@ cmd_doctor() {
   fi
 
   # 核心工具
-  local __t="" __need="" __opt=""
-  __need="kubectl tar"
-  __opt="etcdctl kubeadm kubelet crictl docker openssl jq shellcheck"
-  for __t in $__need; do
-    if os_has_cmd "$__t"; then
-      printf '[ OK ] %s: %s\n' "$__t" "$(command -v "$__t")"
-      __ok=$((__ok + 1))
-    else
-      printf '[FAIL] %s: 未安装（必需）\n' "$__t"
-      __fail=$((__fail + 1))
-    fi
-  done
+  # kubectl/tar 只在特定命令用到，缺了只是那些命令跳过 —— 算可选不算失败
+  local __t="" __opt=""
+  __opt="kubectl tar etcdctl kubeadm kubelet crictl docker openssl jq shellcheck"
   for __t in $__opt; do
     if os_has_cmd "$__t"; then
       printf '[ OK ] %s: %s\n' "$__t" "$(command -v "$__t")"
       __ok=$((__ok + 1))
     else
-      printf '[SKIP] %s: 未安装（可选，相关功能会跳过）\n' "$__t"
+      printf '[SKIP] %s: 未安装（相关功能会跳过）\n' "$__t"
       __warn=$((__warn + 1))
     fi
   done
