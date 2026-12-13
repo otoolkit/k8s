@@ -114,7 +114,14 @@
     filter: drop-shadow(0 4px 32px rgba(88,166,255,.3));
   }
   .hero p { font-size: 17.5px; color: var(--fg2); max-width: 620px; margin: 0 auto 30px; }
-  .hero-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 40px; }
+  .hero-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 24px; }
+  .badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 32px; }
+  .badge {
+    font-size: 12.5px; padding: 5px 14px; border-radius: 20px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    color: var(--fg2); font-weight: 500; letter-spacing: .01em;
+  }
+  .badge b { color: var(--fg); font-weight: 600; }
 
   .stats {
     display: flex; gap: 0; justify-content: center; flex-wrap: wrap;
@@ -319,9 +326,16 @@
       <a class="btn" href="https://github.com/yi-nology/k8stoolbox">View on GitHub</a>
       <a class="btn" href="#extend">做扩展 →</a>
     </div>
+    <div class="badges">
+      <span class="badge">Bash <b>3.2+</b></span>
+      <span class="badge">完全 <b>离线</b></span>
+      <span class="badge">可 <b>嵌入</b> 其他工程</span>
+      <span class="badge">基于 <b>shellkit</b></span>
+      <span class="badge">Apache-2.0</span>
+    </div>
     <div class="stats">
-      <div class="stat"><b>17</b><span>子命令</span></div>
-      <div class="stat"><b>0</b><span>外部依赖</span></div>
+      <div class="stat"><b>21</b><span>子命令</span></div>
+      <div class="stat"><b>0</b><span>运行时依赖</span></div>
       <div class="stat"><b>3.2+</b><span>Bash 兼容</span></div>
       <div class="stat"><b>v1</b><span>公开 API</span></div>
     </div>
@@ -332,6 +346,7 @@
 
 <span class="c">Commands:</span>
   <span class="b">api</span>       打印公开 API 文档
+  <span class="b">audit</span>     安全基线审计（RBAC/网络/Pod/Secret）
   <span class="b">backup</span>    离线备份集群数据（etcd/资源/配置）
   <span class="b">cheat</span>     离线命令速查卡
   <span class="b">clean</span>     清理无用对象（pods/jobs/images/logs）
@@ -340,16 +355,19 @@
   <span class="b">diag</span>      排障取材（pod/node/network/api）
   <span class="b">doctor</span>    工具链与工程自检
   <span class="b">embed</span>     嵌出基础库到别的工程（to DIR | api）
+  <span class="b">export</span>    轻量集群状态导出（YAML 清单）
   <span class="b">extend</span>    扩展管理（list/path/new/doc）
   <span class="b">health</span>    集群健康巡检（只读）
+  <span class="b">llms</span>      AI 参考文档（给 LLM 的使用指南）
   <span class="b">logs</span>      日志收集（collect/pod/events/node）
   <span class="b">restore</span>   从备份恢复（etcd/resources/config）
   <span class="b">space</span>     空间用量（report/analyze）
   <span class="b">upgrade</span>   集群升级（precheck/plan/backup/apply/status）
   <span class="b">version</span>   打印版本
+  <span class="b">watch</span>     持续监控（间隔巡检+状态变化告警）
   <span class="b">hello</span>     示例扩展：打个招呼</div>
       </div>
-      <div class="shot-cap">17 个子命令，覆盖运维全流程</div>
+      <div class="shot-cap">21 个子命令，覆盖运维全流程</div>
     </div>
   </div>
 
@@ -545,7 +563,7 @@ ln -s "$PWD/bin/k8stoolbox" ~/.local/bin/k8stoolbox</code></pre>
     <div class="sec-head">
       <div class="eyebrow"><b>03</b> &nbsp;commands</div>
       <h2 class="sec-title">命令一览</h2>
-      <p class="sec-sub">17 个子命令，按运维场景分组。风险等级驱动交互式确认策略。</p>
+      <p class="sec-sub">21 个子命令，按运维场景分组。风险等级驱动交互式确认策略。</p>
     </div>
 
     <div class="table-wrap">
@@ -554,12 +572,15 @@ ln -s "$PWD/bin/k8stoolbox" ~/.local/bin/k8stoolbox</code></pre>
         <tr><th>组</th><th>命令</th><th>作用</th><th>风险</th></tr>
       </thead>
       <tbody>
-        <tr><td rowspan="2">备份与恢复</td>
-          <td><code>backup</code></td><td>备份集群数据（etcd / 资源 / 配置 / list / verify）</td>
+        <tr><td rowspan="3">备份与恢复</td>
+          <td><code>backup</code></td><td>备份集群数据（etcd / 资源 / 配置 / verify / diff / status / prune）</td>
           <td><span class="tag tag-mid">medium</span></td></tr>
         <tr>
           <td><code>restore</code></td><td>从备份恢复（默认演练，<code>--apply</code> 才动手）</td>
           <td><span class="tag tag-high">high</span></td></tr>
+        <tr>
+          <td><code>export</code></td><td>轻量集群状态导出（YAML 清单，适合 git 管理）</td>
+          <td><span class="tag tag-low">low</span></td></tr>
 
         <tr><td rowspan="2">升级与部署</td>
           <td><code>upgrade</code></td><td>升级 precheck / plan / backup / apply / status</td>
@@ -568,14 +589,20 @@ ln -s "$PWD/bin/k8stoolbox" ~/.local/bin/k8stoolbox</code></pre>
           <td><code>deploy</code></td><td>离线部署 preflight / init / join / addon / app</td>
           <td><span class="tag tag-high">high</span></td></tr>
 
-        <tr><td rowspan="3">健康与排障</td>
+        <tr><td rowspan="5">健康与排障</td>
           <td><code>health</code></td><td>健康巡检（只读），支持 <code>--json</code></td>
+          <td><span class="tag tag-low">low</span></td></tr>
+        <tr>
+          <td><code>watch</code></td><td>持续监控（间隔巡检 + 状态变化告警）</td>
           <td><span class="tag tag-low">low</span></td></tr>
         <tr>
           <td><code>diag</code></td><td>排障取材（pod / node / network / api）</td>
           <td><span class="tag tag-low">low</span></td></tr>
         <tr>
           <td><code>logs</code></td><td>日志收集（collect / pod / events / node）</td>
+          <td><span class="tag tag-low">low</span></td></tr>
+        <tr>
+          <td><code>audit</code></td><td>安全基线审计（RBAC / 网络 / Pod / Secret）</td>
           <td><span class="tag tag-low">low</span></td></tr>
 
         <tr><td rowspan="2">清理与空间</td>
@@ -585,12 +612,13 @@ ln -s "$PWD/bin/k8stoolbox" ~/.local/bin/k8stoolbox</code></pre>
           <td><code>space</code></td><td>空间用量 report / analyze</td>
           <td><span class="tag tag-low">low</span></td></tr>
 
-        <tr><td rowspan="4">收集与工具</td>
+        <tr><td rowspan="5">收集与工具</td>
           <td><code>collect</code></td><td>打包运维现场（巡检+日志+空间+备份索引）</td>
           <td><span class="tag tag-low">low</span></td></tr>
         <tr><td><code>cheat</code></td><td>离线命令速查卡</td><td><span class="tag tag-low">low</span></td></tr>
         <tr><td><code>doctor</code></td><td>工具链与工程自检</td><td><span class="tag tag-low">low</span></td></tr>
         <tr><td><code>version</code></td><td>版本信息</td><td><span class="tag tag-low">low</span></td></tr>
+        <tr><td><code>llms</code></td><td>AI 参考文档（给 LLM 的使用指南）</td><td><span class="tag tag-low">low</span></td></tr>
 
         <tr><td rowspan="4">扩展与基础</td>
           <td><code>extend</code></td><td>扩展管理（list / path / new / doc）</td>
