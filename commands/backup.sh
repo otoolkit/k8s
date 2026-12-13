@@ -209,7 +209,7 @@ backup_do_config() {
 
 # backup_write_manifest DIR ACTION —— 写清单与校验和
 backup_write_manifest() {
-  local __dir=${1:-} __action=${2:-} __f="" __sum=""
+  local __dir=${1:-} __action=${2:-} __f="" __sum="" __n=0
   __sum="$__dir/SHA256SUMS"
   : >"$__sum"
   for __f in "$__dir"/*; do
@@ -217,12 +217,24 @@ backup_write_manifest() {
     case "$(basename "$__f")" in
       SHA256SUMS | MANIFEST.txt) continue ;;
     esac
-    if os_has_cmd shasum; then
-      shasum -a 256 "$__f" >>"$__sum" 2>/dev/null || true
-    elif os_has_cmd sha256sum; then
-      sha256sum "$__f" >>"$__sum" 2>/dev/null || true
+    # Linux 用 sha256sum（GNU coreutils），macOS 用 shasum -a 256
+    if os_has_cmd sha256sum; then
+      if ! sha256sum "$__f" >>"$__sum"; then
+        log_warn "写校验和失败: $__f"
+      fi
+      __n=$((__n + 1))
+    elif os_has_cmd shasum; then
+      if ! shasum -a 256 "$__f" >>"$__sum"; then
+        log_warn "写校验和失败: $__f"
+      fi
+      __n=$((__n + 1))
+    else
+      log_warn "没有 sha256sum/shasum，跳过校验和"
     fi
   done
+  if [ "$__n" -eq 0 ]; then
+    log_warn "SHA256SUMS 为空（没有可校验的文件）"
+  fi
 
   fs_atomic_write "$__dir/MANIFEST.txt" "action=$__action
 created=$(date '+%F %T')
@@ -270,14 +282,16 @@ cmd_backup_verify() {
   __sum="$__dir/SHA256SUMS"
   if [ ! -f "$__sum" ]; then
     log_warn "没有 SHA256SUMS，跳过校验和验证"
+  elif [ ! -s "$__sum" ]; then
+    log_warn "SHA256SUMS 为空，跳过校验"
   else
     log_info "校验 SHA256SUMS"
-    if os_has_cmd shasum; then
-      (cd "$__dir" && shasum -a 256 -c SHA256SUMS) || __rc=$?
-    elif os_has_cmd sha256sum; then
+    if os_has_cmd sha256sum; then
       (cd "$__dir" && sha256sum -c SHA256SUMS) || __rc=$?
+    elif os_has_cmd shasum; then
+      (cd "$__dir" && shasum -a 256 -c SHA256SUMS) || __rc=$?
     else
-      log_warn "没有 shasum/sha256sum，跳过"
+      log_warn "没有 sha256sum/shasum，跳过"
       __rc=0
     fi
     if [ "$__rc" -ne 0 ]; then
