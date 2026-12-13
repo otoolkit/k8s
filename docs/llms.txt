@@ -33,7 +33,6 @@
 | `audit` | `all` `rbac` `network` `pod` `secret` `node`（安全基线审计） | `-n NS` | low（只读） |
 | `diag` | `pod` `node` `network` `api` `all` | `--name` `-n NS` `-o DIR` | low |
 | `logs` | `collect` `pod` `events` `node` | `-n NS` `-o DIR` | low |
-| `audit` | `all` `rbac` `network` `pod` `secret` `node`（安全基线） | — | low |
 | `clean` | `pods` `jobs` `images` `logs` | `--apply` | high |
 | `space` | `report` `analyze` | — | low |
 | `collect` | `bundle` `list` | `-o DIR` | low |
