@@ -1,0 +1,73 @@
+# CI：测试 + 静态检查
+# 触发：push / PR 到 main
+# 判据：退出码 0 + 无 FAIL 行 + shellcheck 通过
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash version
+        run: bash --version
+
+      - name: Syntax check
+        run: |
+          set -euo pipefail
+          for f in bin/* lib/*.sh commands/*.sh tests/*.sh ext/*.sh; do
+            [ -f "$f" ] || continue
+            echo "bash -n $f"
+            bash -n "$f"
+          done
+
+      - name: Shellcheck
+        run: |
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck -S warning -x bin/*k8stoolbox lib/*.sh commands/*.sh tests/*.sh ext/*.sh
+          else
+            echo "shellcheck not installed, skipping"
+          fi
+
+      - name: Run tests
+        run: make test
+
+      - name: Smoke — help / version / doctor
+        run: |
+          set -euo pipefail
+          ./bin/k8stoolbox --help >/dev/null
+          ./bin/k8stoolbox --version
+          ./bin/k8stoolbox version
+          ./bin/k8stoolbox doctor || true   # 无集群环境可能有告警，不阻断
+
+      - name: Smoke — offline commands
+        run: |
+          set -euo pipefail
+          ./bin/k8stoolbox cheat backup >/dev/null
+          ./bin/k8stoolbox backup list
+          ./bin/k8stoolbox extend list
+          ./bin/k8stoolbox api >/dev/null
+
+      - name: Smoke — interactive guard (no tty → rc 3)
+        run: |
+          set -euo pipefail
+          rc=0
+          ./bin/k8stoolbox < /dev/null || rc=$?
+          if [ "$rc" != "3" ]; then
+            echo "expected rc=3 for non-tty interactive, got $rc"
+            exit 1
+          fi

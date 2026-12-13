@@ -1,0 +1,93 @@
+# Release：打 tag 自动出 Release + 可离线安装的 tar 包
+# 用法：git tag v0.1.0 && git push origin v0.1.0
+# 产物：k8stoolbox-<ver>.tar.gz（含源码 + vendor，解开即用）+ SHA256SUMS
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract version
+        id: ver
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          # VERSION 文件与 tag 必须一致，否则发布物对不上
+          FILE_VER=$(tr -d '[:space:]' < VERSION)
+          if [ "$FILE_VER" != "$VER" ]; then
+            echo "VERSION file ($FILE_VER) != tag ($VER)"
+            exit 1
+          fi
+
+      - name: Run tests before release
+        run: |
+          make test
+          shellcheck -S warning -x bin/*k8stoolbox lib/*.sh commands/*.sh tests/*.sh ext/*.sh || true
+
+      - name: Build tarball
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          STAGE="k8stoolbox-$VER"
+          # 打包时排除开发/临时产物
+          mkdir -p "dist/$STAGE"
+          git archive --format=tar HEAD | tar -x -C "dist/$STAGE"
+          tar -czf "dist/k8stoolbox-$VER.tar.gz" -C dist "$STAGE"
+          # 离线安装校验
+          (cd dist && sha256sum "k8stoolbox-$VER.tar.gz" > SHA256SUMS)
+          ls -lh dist/
+
+      - name: Smoke — tarball is self-contained
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p /tmp/smoke && cd /tmp/smoke
+          tar -xzf "$GITHUB_WORKSPACE/dist/k8stoolbox-$VER.tar.gz"
+          cd "k8stoolbox-$VER"
+          ./bin/k8stoolbox --version
+          ./bin/k8stoolbox cheat backup >/dev/null
+          ./bin/k8stoolbox backup list
+          echo "tarball smoke OK"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          gh release create "v$VER" \
+            --title "K8sToolbox v$VER" \
+            --notes "## K8sToolbox v$VER
+
+          离线可用、可交互、可扩展的 Kubernetes 运维工具箱。
+
+          ### 安装
+
+          \`\`\`bash
+          # 解压即用（自带 vendor/shellkit，无需联网）
+          tar -xzf k8stoolbox-$VER.tar.gz
+          cd k8stoolbox-$VER
+          ./bin/k8stoolbox doctor
+          \`\`\`
+
+          ### 校验
+
+          \`\`\`bash
+          sha256sum -c SHA256SUMS
+          \`\`\`
+
+          ### 文档
+
+          - 使用网站: https://yi-nology.github.io/k8stoolbox/
+          - 源码: https://github.com/yi-nology/k8stoolbox
+          " \
+            "dist/k8stoolbox-$VER.tar.gz" \
+            "dist/SHA256SUMS"

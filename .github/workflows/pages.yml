@@ -1,0 +1,83 @@
+# Pages：校验站点并部署到 GitHub Pages
+# 触发：push 到 main 且改动了 docs/
+# 与 ci.yml 并行跑；站点就绪后可直接访问 https://yi-nology.github.io/k8stoolbox/
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate site structure
+        run: |
+          set -euo pipefail
+          test -f docs/index.html
+          echo "index.html OK ($(wc -c < docs/index.html) bytes)"
+          # 图片必须齐全（截图是站点的门面）
+          for img in 01-help 02-health-rpi 03-interactive 04-backup 05-doctor 06-extend-api; do
+            test -f "docs/images/$img.png" || { echo "missing $img.png"; exit 1; }
+            echo "images/$img.png OK ($(du -h docs/images/$img.png | cut -f1))"
+          done
+
+      - name: Check internal links
+        run: |
+          set -euo pipefail
+          # 站内锚点必须存在
+          for anchor in features quickstart commands extend arch; do
+            grep -q "id=\"$anchor\"" docs/index.html || { echo "missing anchor #$anchor"; exit 1; }
+            echo "anchor #$anchor OK"
+          done
+          # 图片引用必须指向真实文件
+          grep -oE 'src="images/[^"]+"' docs/index.html | sed 's/src="//;s/"//' | while read -r img; do
+            test -f "docs/$img" || { echo "broken image ref: $img"; exit 1; }
+            echo "ref $img OK"
+          done
+
+      - name: Check outbound links are https
+        run: |
+          set -euo pipefail
+          # 站内不允许 http:// 裸链（混合内容会被浏览器拦）
+          if grep -oE 'href="http://[^"]*"' docs/index.html; then
+            echo "found insecure http:// link"
+            exit 1
+          fi
+          echo "all links https or relative"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
