@@ -309,6 +309,11 @@
     .stat:nth-child(3)::before, .stat:nth-child(1)::before { display: none; }
     section { padding: 56px 0; }
   }
+
+  /* ---- 同族产品 ---- */
+  .fam-card { display:block; padding:22px 24px; border-radius:14px; border:1px solid var(--border); background:rgba(255,255,255,.03); color:var(--fg); text-decoration:none; transition:transform .18s, border-color .18s, box-shadow .18s; }
+  .fam-card:hover { transform:translateY(-3px); border-color:rgba(63,185,80,.4); box-shadow:0 14px 36px rgba(0,0,0,.35); text-decoration:none; }
+  .fam-card .fam-now { display:inline-block; font-size:11px; font-weight:700; padding:2px 9px; border-radius:999px; margin-left:8px; vertical-align:middle; }
 </style>
 </head>
 <body>
@@ -323,6 +328,8 @@
       <a href="#commands">命令</a>
       <a href="#extend">扩展</a>
       <a href="#arch">架构</a>
+      <a href="https://yi-nology.github.io/linuxtoolbox/" title="https://yi-nology.github.io/linuxtoolbox/">🐧 Linux</a>
+      <a href="https://yi-nology.github.io/vmtoolbox/" title="https://yi-nology.github.io/vmtoolbox/">🖥️ VM</a>
       <a href="https://github.com/yi-nology/k8stoolbox">GitHub</a>
     </div>
     <a class="btn btn-primary" href="https://github.com/yi-nology/k8stoolbox">⭐ Star</a>
@@ -741,6 +748,31 @@ k8s_kubectl get nodes</code></pre>
     </div>
   </section>
 
+
+  <!-- ================= 同族产品 ================= -->
+  <section id="family" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:56px 0;">
+    <div style="text-align:center;">
+      <h2 style="font-size:clamp(22px,3vw,28px); font-weight:800; letter-spacing:-.02em; margin-bottom:8px;">同族产品</h2>
+      <p style="color:var(--fg2); margin-bottom:28px; font-size:15px;">同一套 shellkit 架构的离线运维三件套 —— 集群、主机、虚拟机全覆盖</p>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; max-width:920px; margin:0 auto; text-align:left;">
+        <a class="fam-card" href="https://yi-nology.github.io/k8stoolbox/" style="border-color:rgba(63,185,80,.4); background:rgba(63,185,80,.14);">
+          <div style="font-size:24px; margin-bottom:8px;">🧰</div>
+          <div style="font-weight:700; font-size:16px; margin-bottom:6px;">K8sToolbox<span class="fam-now" style="background:rgba(63,185,80,.14); color:rgba(63,185,80,.9); border-color:rgba(63,185,80,.4);">当前</span></div>
+          <div style="font-size:13.5px; color:var(--fg2); line-height:1.55;">Kubernetes 备份 · 升级 · 巡检 · 排障</div>
+        </a>
+        <a class="fam-card" href="https://yi-nology.github.io/linuxtoolbox/" style="">
+          <div style="font-size:24px; margin-bottom:8px;">🐧</div>
+          <div style="font-weight:700; font-size:16px; margin-bottom:6px;">LinuxToolbox</div>
+          <div style="font-size:13.5px; color:var(--fg2); line-height:1.55;">Linux 主机巡检 · 磁盘 · 备份 · 安全基线</div>
+        </a>
+        <a class="fam-card" href="https://yi-nology.github.io/vmtoolbox/" style="">
+          <div style="font-size:24px; margin-bottom:8px;">🖥️</div>
+          <div style="font-weight:700; font-size:16px; margin-bottom:6px;">vmToolbox</div>
+          <div style="font-size:13.5px; color:var(--fg2); line-height:1.55;">虚拟机生命周期 · 快照 · 迁移 · 巡检</div>
+        </a>
+      </div>
+    </div>
+  </section>
 </div>
 
 <footer>
