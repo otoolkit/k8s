@@ -4,7 +4,7 @@
 # 退出码：0=无故障（可有告警），1=存在 FAIL 项。报告打到 stdout，进度到 stderr。
 
 cmd_health() {
-  local __scope="" __ns="" __json=""
+  local __scope="" __ns="" __json="" __drc=0 __erc=0
 
   cli_opt_init
   cli_opt __ns --namespace -n 1
@@ -27,9 +27,13 @@ cmd_health() {
   if [ -n "$__json" ]; then
     {
       k8s_check_begin "健康巡检 ($__scope)"
-      _k8s_health_dispatch "$__scope"
+      _k8s_health_dispatch "$__scope" || __drc=$?
     } >&2
     k8s_check_summary_json
+    # 用法错（未知动作）优先于巡检结果：ERROR 已经打了，退出码必须非 0（issue#1）
+    if [ "$__drc" -ne 0 ]; then
+      return "$__drc"
+    fi
     if [ "${K8S_CHK_FAIL:-0}" -gt 0 ]; then
       return "$SK_ERR"
     fi
@@ -37,8 +41,13 @@ cmd_health() {
   fi
 
   k8s_check_begin "健康巡检 ($__scope)"
-  _k8s_health_dispatch "$__scope"
-  k8s_check_end
+  _k8s_health_dispatch "$__scope" || __drc=$?
+  k8s_check_end || __erc=$?
+  # dispatch 的返回码（如未知动作 rc=2）不能被 k8s_check_end 的 fail 计数覆盖
+  if [ "$__drc" -ne 0 ]; then
+    return "$__drc"
+  fi
+  return "$__erc"
 }
 
 # _k8s_health_dispatch SCOPE —— 按范围跑检查项
