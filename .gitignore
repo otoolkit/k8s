@@ -13,3 +13,5 @@
 # 浏览器自动化状态与自检截图（不进库）
 .playwright-mcp/
 /site-full.png
+/qs-detail.png
+/quickstart.png
