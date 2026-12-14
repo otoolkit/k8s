@@ -8,7 +8,9 @@
 #     k8s_need_kubectl || exit $?
 #     k8s_kubectl get nodes
 #
-# 拷过去的东西：lib/（bootstrap + find_shellkit + k8s + registry）+ vendor/shellkit + VERSION + API.md。
+# 拷过去的东西：lib/（bootstrap + find_shellkit + k8s + registry）+ VERSION + API.md。
+# vendor/shellkit 有就一并拷（嵌出的副本可独立跑）；没有也能嵌 ——
+# 对方的查找链会从组装根 / SHELLKIT_DIR / 系统安装找到共用的 shellkit。
 # 不拷 commands/、tests/、ext/ —— 那是「应用」层，对方自己长。
 
 cmd_embed() {
@@ -70,15 +72,14 @@ embed_to() {
     log_debug "copied lib/$__f"
   done
 
-  # 2. shellkit 依赖（整个 vendor 副本）
+  # 2. shellkit 依赖（自带 vendor 就镜像一份；没有就靠查找链用共享副本）
   if [ -d "$K8TB_HOME/vendor/shellkit" ]; then
     run --no-die rm -rf "$__target/vendor" || true
     fs_ensure_dir "$__target/vendor" 755 || return "$SK_ERR"
     run --no-die cp -R "$K8TB_HOME/vendor/shellkit" "$__target/vendor/shellkit" || return "$SK_ERR"
     log_ok "shellkit 库已镜像"
   else
-    log_error "本工程缺 vendor/shellkit，无法嵌出"
-    return "$SK_PRECOND"
+    log_warn "本工程未自带 vendor/shellkit，嵌出的副本靠查找链用共享 shellkit"
   fi
 
   # 3. 版本与 API 文档

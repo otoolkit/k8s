@@ -10,7 +10,9 @@
 #     k8s_kubectl get nodes
 #
 # 分层（由下往上）：
-#   vendor/shellkit   通用 Bash 能力（日志/配置/原子写/重试/锁/CLI 框架）
+#   shellkit          通用 Bash 能力（日志/配置/原子写/重试/锁/CLI 框架）
+#                     落点由 lib/find_shellkit.sh 查找：自带 vendor / 组装根
+#                     共享副本 / 同级检出 / 用户·系统安装，任选其一
 #   lib/k8s.sh        K8s 领域 API（kubectl 包装、备份路径、检查记账）
 #   lib/registry.sh   命令元数据（分组/依赖/风险），给交互与扩展用
 #   ---- 以上是基础层，被引用时就是这些 ----
@@ -45,11 +47,11 @@ export K8TB_HOME
 K8TB_API_VERSION=1
 export K8TB_API_VERSION
 
-# ---- 依赖：shellkit（查找链：$SHELLKIT_DIR → ../shellkit → vendor → 系统）----
+# ---- 依赖：shellkit（查找链 + 进程内只载一次，见 lib/find_shellkit.sh）----
 # shellcheck disable=SC1091
 . "$K8TB_ROOT/lib/find_shellkit.sh"
 # shellcheck disable=SC1091
-if ! load_shellkit "$K8TB_ROOT"; then
+if ! load_shellkit "$K8TB_ROOT" "$K8TB_HOME"; then
   return 3 2>/dev/null || exit 3
 fi
 

@@ -59,6 +59,10 @@
 - **空间**：`k8stoolbox space report` / `space analyze`
 - **扩展**：`k8stoolbox extend new <name>` 生成模板；注册用 `k8tb_cmd`（见 `api` 命令）
 - **嵌入到别的工程**：`k8stoolbox embed to <dir>`，对方 source `lib/bootstrap.sh` 后用 `k8s_*`/`k8tb_*`
+- **共享一份 shellkit**：落点由 `lib/find_shellkit.sh` 查找（`$SHELLKIT_DIR` →
+  `../vendor/shellkit` 组装根 → `../shellkit` 同级 → `vendor/shellkit` 自带 →
+  用户/系统安装）。同族 toolbox 组装进一个新工程时只留一份 shellkit；
+  同一 bash 进程里 source 多个 bootstrap 安全（`load_shellkit` 只载一次）
 - **不知道命令**：`k8stoolbox cheat <topic>`；本文件 `k8stoolbox llms`
 
 ## 示例输出

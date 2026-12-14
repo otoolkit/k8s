@@ -105,7 +105,10 @@ _watch_snapshot() {
 
   # 在子 shell 里跑，避免污染主循环的计数器
   (
-    . "$APP_ROOT/vendor/shellkit/lib/bootstrap.sh" 2>/dev/null
+    # shellcheck disable=SC1091
+    . "$APP_ROOT/lib/find_shellkit.sh" 2>/dev/null
+    # shellcheck disable=SC1091
+    load_shellkit "$APP_ROOT" 2>/dev/null
     . "$APP_ROOT/lib/k8s.sh" 2>/dev/null
     . "$APP_ROOT/lib/registry.sh" 2>/dev/null
     app_conf_load 2>/dev/null || true

@@ -38,12 +38,14 @@ cmd_doctor() {
     fi
   done
 
-  # 工程自带库
-  if [ -r "${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}/lib/bootstrap.sh" ]; then
-    printf '[ OK ] shellkit: %s (%s)\n' "$(tr -d '[:space:]' <"${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}/VERSION" 2>/dev/null || echo '?')" "${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}"
+  # shellkit 库（自带 vendor 或查找链命中的共享副本）
+  if [ -n "${SHELLKIT_ROOT:-}" ] && [ -r "$SHELLKIT_ROOT/lib/bootstrap.sh" ]; then
+    printf '[ OK ] shellkit: %s (%s)\n' \
+      "$(tr -d '[:space:]' <"$SHELLKIT_ROOT/VERSION" 2>/dev/null || echo '?')" \
+      "$SHELLKIT_ROOT"
     __ok=$((__ok + 1))
   else
-    printf '[FAIL] vendor/shellkit 缺失（离线不可用）\n'
+    printf '[FAIL] shellkit 缺失（SHELLKIT_DIR / vendor / 组装根共享副本都没有）\n'
     __fail=$((__fail + 1))
   fi
 
@@ -128,7 +130,7 @@ k8stoolbox doctor — 工具链与工程自检
 检查项:
   - bash 版本（需 3.2+）
   - 核心工具（kubectl/tar 等，缺了标 SKIP 不算失败）
-  - vendor/shellkit 完整性
+  - shellkit 库完整性（查找链命中的那份）
   - 基础层 API 与命令注册表
   - 扩展加载情况
   - 备份/收集目录可写性
@@ -156,7 +158,7 @@ _k8s_doctor_json() {
   done
   __tools="${__tools%,}"
 
-  if [ -r "$APP_ROOT/vendor/shellkit/lib/bootstrap.sh" ]; then __lib_ok=1; else __fail=$((__fail+1)); fi
+  if [ -n "${SHELLKIT_ROOT:-}" ] && [ -r "$SHELLKIT_ROOT/lib/bootstrap.sh" ]; then __lib_ok=1; else __fail=$((__fail+1)); fi
   if [ "${K8TB_API_VERSION:-0}" -ge 1 ] 2>/dev/null; then __api_ok=1; else __fail=$((__fail+1)); fi
 
   while [ "$__i" -lt "${#K8TB_REG_NAME[@]}" ]; do

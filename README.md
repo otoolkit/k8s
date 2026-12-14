@@ -53,8 +53,8 @@ k8s_kubectl get nodes
 分层自下而上，每层只认下一层的接口：
 
 ```
-vendor/shellkit        通用 Bash 能力（日志/配置/原子写/重试/锁/CLI 框架）
-   ↑
+shellkit               通用 Bash 能力（日志/配置/原子写/重试/锁/CLI 框架）
+   ↑ 落点由 lib/find_shellkit.sh 查找（见下「共享一份 shellkit」）
 lib/bootstrap.sh       ★ 基础层入口（别人引用的就是这层）
   ├─ lib/k8s.sh          K8s 领域 API（kubectl 包装、备份路径、巡检记账）
   └─ lib/registry.sh     命令元数据（分组 / 依赖工具 / 风险等级 / 来源）
@@ -69,6 +69,30 @@ ext/*.sh               扩展（自动发现，与内置同权）
 
 **稳定性边界**：`k8s_*` / `k8tb_*` 是公开 API（`k8stoolbox api` 查完整清单），
 破坏性改动会升 `K8TB_API_VERSION`；`_k8tb_*` / `_sk_*` 是内部实现，不承诺兼容。
+
+## 共享一份 shellkit（多工程组装）
+
+同族多个 toolbox 可以组装进同一个新工程，**只需要一份 shellkit**。
+查找链（先命中先用，见 `lib/find_shellkit.sh`）：
+
+1. `$SHELLKIT_DIR` —— 显式指定
+2. `<项目>/../vendor/shellkit` —— 组装根共享副本
+3. `<项目>/../shellkit` —— 开发时同级检出
+4. `<项目>/vendor/shellkit` —— 工程自带副本（独立发布 / 离线）
+5. `$PROJECT_HOME/vendor/shellkit` / `~/.local/share/shellkit` / `/usr/local/share/shellkit`
+
+组装布局：
+
+```
+newproject/
+  vendor/shellkit/      ← 全局只留这一份
+  k8stoolbox/           ← 可以剥掉自带的 vendor/
+  linuxtoolbox/
+  vmtoolbox/
+```
+
+同一 bash 进程里 source 多个工程的 `bootstrap.sh` 是安全的：`load_shellkit`
+有加载守卫，第二次不会再 source shellkit，也就不会冲掉先注册的子命令。
 
 ## 命令一览
 
