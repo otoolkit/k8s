@@ -9,6 +9,13 @@ set -u
 
 ENTRY="$TEST_ROOT/bin/k8stoolbox"
 
+# 隔离宿主 kubeconfig：本文件只测「用法/退出码/debug/菜单」语义，不需要真集群。
+# 不隔离的话，宿主里一个打不通的 context（如隧道黑洞）会让 health 的每次
+# kubectl 调用等 TCP 超时，测试被环境拖死（2026-12-14 实测踩到）。
+export KUBECONFIG="$TEST_TMP_ROOT/no-such-kubeconfig"
+K8S_CONTEXT=""
+export K8S_CONTEXT
+
 # ================= #1 health 未知动作退出码 =================
 
 # CASE: health 未知动作 rc=2（用法错）
@@ -189,6 +196,12 @@ assert_eq "EXIT=0" "$result" "q must still exit 0"
 # CASE: 子菜单 EOF 后回到主菜单，再 EOF 必须以 rc=1 收场
 result=$(_drive '1\n \x04 \x04')
 assert_eq "EXIT=1" "$result" "submenu-then-main EOF must exit 1"
+
+# CASE: 主提示符 Ctrl-C → 提示并干净退出 rc=130（issue#15）
+# bash 3.2 的 read 在带 trap 时会被重启，提示符处做不到「取消后继续」；
+# 设计取舍：立即回显「已取消（Ctrl-C），退出」+ rc=130，而不是无声掉回 shell。
+result=$(_drive '\x03')
+assert_eq "EXIT=130" "$result" "Ctrl-C must exit cleanly with 130"
 
 # ================= #5 diag/logs 失败不许打 OK、不许 rc=0 =================
 # KUBECONFIG 指向不存在的文件 ⇒ 集群必然不可达，与运行环境无关
