@@ -21,7 +21,7 @@ cmd_restore() {
   fi
 
   case "$__action" in
-    etcd | resources | config) ;;
+    etcd | resources | config | full | preflight) ;;
     *)
       log_error "用法: k8stoolbox restore <etcd|resources|config> --dir <备份目录> [--apply]"
       return "$SK_USAGE"
@@ -31,6 +31,12 @@ cmd_restore() {
   if [ -z "$__dir" ] || [ ! -d "$__dir" ]; then
     log_error "备份目录无效: ${__dir:-（未提供）}"
     return "$SK_PRECOND"
+  fi
+
+  # preflight 是只读检查，不需要确认
+  if [ "$__action" = "preflight" ]; then
+    restore_preflight "$__dir" || return $?
+    return 0
   fi
 
   if [ -z "$__yes" ]; then
@@ -49,6 +55,10 @@ cmd_restore() {
   fi
 
   case "$__action" in
+    preflight)
+      restore_preflight "$__dir" || __rc=$?
+      return "$__rc"
+      ;;
     etcd)
       restore_do_etcd "$__dir" "$__apply" || __rc=$?
       ;;
@@ -57,6 +67,18 @@ cmd_restore() {
       ;;
     config)
       restore_do_config "$__dir" || __rc=$?
+      ;;
+    full)
+      # 先预检，再按顺序恢复
+      restore_preflight "$__dir" || {
+        log_error "预检未通过，拒绝全量恢复"
+        return "$SK_PRECOND"
+      }
+      restore_do_config "$__dir" || __rc=$?
+      restore_do_resources "$__dir" "$__apply" || __rc=$?
+      if [ "$__rc" -eq 0 ]; then
+        log_ok "全量恢复完成（etcd 快照需单独在控制面执行）"
+      fi
       ;;
   esac
   return "$__rc"
@@ -198,7 +220,7 @@ restore_do_config() {
   return 0
 }
 
-k8tb_cmd restore "从备份恢复（etcd/resources/config）" "restore <etcd|resources|config> --dir DIR [--apply]" \
+k8tb_cmd restore "从备份恢复（etcd/resources/config/full/preflight）" "restore <etcd|resources|config|full|preflight> --dir DIR [--apply]" \
   --group "备份与恢复" --requires "kubectl" --risk high
 
 help_restore() {
@@ -212,6 +234,8 @@ k8stoolbox restore — 从备份恢复
   etcd        恢复 etcd 快照（默认演练，--apply 才执行）
   resources   apply 备份的资源 YAML（默认演练）
   config      还原 kubeconfig / kubeadm 配置
+  full        全量恢复（config + resources，自动先预检）
+  preflight   恢复前安全检查（SHA256/YAML/年龄/集群可达）
 
 选项:
   -d, --dir DIR          备份目录（必填）
@@ -219,10 +243,100 @@ k8stoolbox restore — 从备份恢复
   -y, --yes              跳过确认
 
 示例:
+  k8stoolbox restore preflight --dir /var/backups/xxx   # 先检查
+  k8stoolbox restore full --dir /var/backups/xxx        # 全量恢复
   k8stoolbox restore etcd --dir /var/backups/xxx        # 演练
   k8stoolbox restore resources --dir /tmp/bak --apply   # 执行
-  k8stoolbox restore config --dir /tmp/bak              # 还原配置
 
-退出码: 0=成功  2=用法错  3=目录不存在  5=校验失败
+退出码: 0=成功  2=用法错  3=目录不存在/预检失败  5=校验失败
 EOF
+}
+
+# restore_preflight DIR —— 恢复前安全检查
+restore_preflight() {
+  local __dir=${1:-} __sum="" __rc=0
+
+  if [ -z "$__dir" ] || [ ! -d "$__dir" ]; then
+    log_error "备份目录无效: ${__dir:-（未提供）}"
+    return "$SK_PRECOND"
+  fi
+
+  k8s_check_begin "恢复前检查"
+
+  # 1. 备份目录存在且有内容
+  local __file_count=0
+  __file_count=$(ls -1 "$__dir" 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$__file_count" -gt 0 ]; then
+    k8s_check_ok "备份目录有 $__file_count 个文件"
+  else
+    k8s_check_fail "备份目录为空"
+    k8s_check_end
+    return "$SK_ERR"
+  fi
+
+  # 2. SHA256 校验
+  __sum="$__dir/SHA256SUMS"
+  if [ -f "$__sum" ] && [ -s "$__sum" ]; then
+    if os_has_cmd sha256sum; then
+      (cd "$__dir" && sha256sum -c SHA256SUMS >/dev/null 2>&1) && k8s_check_ok "SHA256 校验通过" || k8s_check_fail "SHA256 校验失败（文件可能损坏）"
+    elif os_has_cmd shasum; then
+      (cd "$__dir" && shasum -a 256 -c SHA256SUMS >/dev/null 2>&1) && k8s_check_ok "SHA256 校验通过" || k8s_check_fail "SHA256 校验失败（文件可能损坏）"
+    else
+      k8s_check_skip "SHA256 校验: 无 sha256sum/shasum"
+    fi
+  else
+    k8s_check_warn "无 SHA256SUMS（旧备份或非标准格式）"
+  fi
+
+  # 3. YAML 资源可解析
+  local __yaml=""
+  __yaml=$(ls "$__dir"/resources-*.yaml 2>/dev/null | head -1)
+  if [ -n "$__yaml" ]; then
+    if k8s_yaml_check "$__yaml"; then
+      local __docs=""
+      __docs=$(k8s_yaml_count "$__yaml")
+      k8s_check_ok "YAML 可解析（${__docs} 个文档）"
+    else
+      k8s_check_fail "YAML 语法错误（恢复会失败）"
+    fi
+  else
+    k8s_check_warn "备份里没有 resources YAML（仅能恢复配置）"
+  fi
+
+  # 4. kubeconfig
+  if [ -f "$__dir/kubeconfig" ]; then
+    k8s_check_ok "有 kubeconfig"
+  else
+    k8s_check_warn "无 kubeconfig（集群配置不会恢复）"
+  fi
+
+  # 5. etcd 快照
+  if [ -f "$__dir/etcd.snapshot" ]; then
+    k8s_check_ok "有 etcd 快照（需在控制面单独恢复）"
+  else
+    k8s_check_skip "etcd 快照: 不在此备份中"
+  fi
+
+  # 6. 集群可达性（resources 恢复需要）
+  if k8s_cluster_reachable 2>/dev/null; then
+    k8s_check_ok "集群可达"
+  else
+    k8s_check_warn "集群不可达（resources 恢复会失败，config 恢复不受影响）"
+  fi
+
+  # 7. 备份年龄
+  local __mtime="" __age_days=0
+  __mtime=$(stat -f '%m' "$__dir" 2>/dev/null || stat -c '%Y' "$__dir" 2>/dev/null || echo 0)
+  if [ "$__mtime" -gt 0 ]; then
+    __age_days=$(( ($(date +%s) - __mtime) / 86400 ))
+    if [ "$__age_days" -gt 30 ]; then
+      k8s_check_warn "备份已有 ${__age_days} 天（较旧，恢复前确认数据是否还适用）"
+    elif [ "$__age_days" -gt 7 ]; then
+      k8s_check_warn "备份已有 ${__age_days} 天"
+    else
+      k8s_check_ok "备份较新（${__age_days} 天内）"
+    fi
+  fi
+
+  k8s_check_end
 }

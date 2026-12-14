@@ -19,9 +19,9 @@ cmd_deploy() {
   __action=${SK_OPTS_LEFT[0]:-preflight}
 
   case "$__action" in
-    preflight | init | join | addon | app) ;;
+    preflight | init | join | addon | app | from-backup) ;;
     *)
-      k8s_suggest_action "${__action}" preflight init join addon app
+      k8s_suggest_action "" preflight init join addon app from-backup
       return "$SK_USAGE"
       ;;
   esac
@@ -53,6 +53,9 @@ cmd_deploy() {
       ;;
     app)
       deploy_app "$__yaml" "$__apply" || __rc=$?
+      ;;
+    from-backup)
+      deploy_from_backup "${SK_OPTS_LEFT[1]:-}" "$__apply" || __rc=$?
       ;;
   esac
   return "$__rc"
@@ -333,7 +336,7 @@ deploy_app() {
   return 0
 }
 
-k8tb_cmd deploy "离线部署（preflight/init/join/addon/app）" "deploy [preflight|init|join|addon|app] [--file YAML] [--apply]" \
+k8tb_cmd deploy "离线部署（preflight/init/join/addon/app/from-backup）" "deploy [preflight|init|join|addon|app|from-backup] [--file YAML] [--apply]" \
   --group "升级与部署" --requires "kubectl" --risk high
 
 help_deploy() {
@@ -349,6 +352,7 @@ k8stoolbox deploy — 离线部署
   join         工作节点加入（需 --token）
   addon        用离线 yaml 装 CNI/metrics 等
   app          部署业务清单并等待就绪
+  from-backup  从备份重新部署（预检→还原配置→apply→等就绪）
 
 选项:
   -f, --file YAML        清单文件（addon/app 必填）
@@ -363,4 +367,70 @@ k8stoolbox deploy — 离线部署
 
 退出码: 0=成功  3=缺 kubeadm/集群不可达
 EOF
+}
+
+# deploy_from_backup DIR APPLY —— 从备份重新部署集群
+# 流程：预检 → 还原配置 → apply 资源 → 等待就绪
+deploy_from_backup() {
+  local __dir=${1:-} __apply=${2:-} __rc=0
+
+  if [ -z "$__dir" ] || [ ! -d "$__dir" ]; then
+    log_error "备份目录无效: ${__dir:-（未提供）}"
+    return "$SK_PRECOND"
+  fi
+
+  log_section "从备份重新部署"
+  printf '  备份目录: %s\n\n' "$__dir"
+
+  # 1. 预检（复用 restore 的）
+  log_info "步骤 1/4: 预检"
+  if ! restore_preflight "$__dir"; then
+    log_error "预检未通过，拒绝部署"
+    return "$SK_PRECOND"
+  fi
+
+  # 2. 还原配置
+  log_info "步骤 2/4: 还原配置"
+  restore_do_config "$__dir" || __rc=$?
+  if [ "$__rc" -ne 0 ]; then
+    log_error "配置还原失败"
+    return "$__rc"
+  fi
+
+  # 3. apply 资源
+  log_info "步骤 3/4: 应用资源清单"
+  if [ -z "$__apply" ]; then
+    # 演练：列出会做什么
+    local __f="" __docs=0
+    for __f in "$__dir"/resources-*.yaml; do
+      [ -f "$__f" ] || continue
+      __docs=$((__docs + $(k8s_yaml_count "$__f")))
+      printf '  kubectl apply -f %s  # %s 个文档\n' "$(basename "$__f")" "$(k8s_yaml_count "$__f")"
+    done
+    printf '\n'
+    log_warn "演练模式（加 --apply 真正执行）"
+    return 0
+  fi
+
+  if ! restore_do_resources "$__dir" "$__apply"; then
+    log_error "资源恢复失败"
+    return "$SK_ERR"
+  fi
+
+  # 4. 等待就绪
+  log_info "步骤 4/4: 等待资源就绪"
+  if k8s_cluster_reachable 2>/dev/null; then
+    # 等 Deployment 就绪（最多 5 分钟）
+    local __timeout=""
+    __timeout=$(k8s_conf DEPLOY_WAIT_TIMEOUT "300")
+    if run --no-die k8s_kubectl wait --for=condition=available \
+      --timeout="${__timeout}s" deploy --all --all-namespaces 2>/dev/null; then
+      log_ok "所有 Deployment 就绪"
+    else
+      log_warn "部分 Deployment 未就绪（用 health pods 查看）"
+    fi
+  fi
+
+  log_ok "从备份重新部署完成"
+  return 0
 }
