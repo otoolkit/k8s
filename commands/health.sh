@@ -81,13 +81,13 @@ _k8s_health_dispatch() {
   local __scope=${1:-all}
   case "$__scope" in
     all)
-      health_nodes || true
-      health_pods || true
-      health_pvc || true
-      health_certs || true
-      health_events || true
-      health_quota || true
-      health_api || true
+      # 分级进度（stderr）：长巡检时让用户知道跑到哪一项（共 7 项）
+      local __i=0 __m=""
+      for __m in nodes pods pvc certs events quota api; do
+        __i=$((__i + 1))
+        log_info "[$__i/7] $__m"
+        "health_$__m" || true
+      done
       ;;
     nodes) health_nodes || true ;;
     pods) health_pods || true ;;
