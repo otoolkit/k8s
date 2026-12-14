@@ -14,7 +14,7 @@
     --fg: #211f1a;
     --fg2: #5d574c;
     --fg3: #8b8375;
-    --accent: #9a5b00;
+    --accent: #2e7d44;
     --green: #2e7d44;
     --red: #b3362a;
     --warn: #a36200;
@@ -25,246 +25,374 @@
     --mono: "SF Mono", "JetBrains Mono", Menlo, Monaco, "Cascadia Code", monospace;
     --radius: 6px;
   }
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html { scroll-behavior:smooth; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
-    background: var(--bg); color: var(--fg); line-height:1.7;
-    -webkit-font-smoothing:antialiased;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--fg); line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    font-size: 15.5px;
   }
-  a { color: var(--accent); text-decoration:none; }
+  ::selection { background: rgba(46,125,68,.18); }
+  a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
   code, pre, .mono { font-family: var(--mono); }
+  code {
+    background: rgba(46,125,68,.08); border: 1px solid rgba(46,125,68,.18);
+    padding: 1px 6px; border-radius: 4px;
+    font-size: .86em; color: var(--accent);
+  }
+  pre code { background: none !important; border: none !important; padding: 0; color: inherit; font-size: inherit; }
+  pre {
+    background: var(--code); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 15px 18px; overflow-x: auto;
+    font-size: 13px; line-height: 1.75; color: var(--code-fg);
+  }
+  .c { color: #948b7a; }
+  .g { color: #7fc98d; }
+  .b { color: #8ab4e8; }
+  .y { color: #e0b563; }
+  .r { color: #e58a7f; }
+
   .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
 
-  /* ── Nav ── */
+  /* ---- Nav ---- */
   nav {
-    position:sticky; top:0; z-index:100;
-    background:rgba(246,244,238,.92); backdrop-filter:blur(12px);
-    border-bottom:1px solid var(--border);
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(246,244,238,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid transparent;
+    transition: border-color .2s;
   }
+  nav.scrolled { border-bottom-color: var(--border); }
   .nav-inner {
-    max-width:1040px; margin:0 auto; padding:12px 24px;
-    display:flex; align-items:center; justify-content:space-between;
+    max-width: 1040px; margin: 0 auto; padding: 13px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
   }
   .logo {
-    font-family:var(--mono); font-weight:700; font-size:15px;
-    color:var(--fg); display:flex; align-items:center; gap:8px;
-    letter-spacing:-.01em;
+    font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--fg);
+    display: flex; align-items: center; gap: 8px;
   }
-  .logo .dot { width:9px; height:9px; background:var(--accent); }
-  .nav-links { display:flex; gap:20px; font-size:13.5px; }
-  .nav-links a { color:var(--fg2); }
-  .nav-links a:hover { color:var(--fg); text-decoration:none; }
+  .logo .dot { width: 9px; height: 9px; background: var(--accent); }
+  .nav-links { display: flex; gap: 20px; font-size: 13.5px; }
+  .nav-links a { color: var(--fg2); }
+  .nav-links a:hover { color: var(--fg); text-decoration: none; }
   .btn {
-    display:inline-flex; align-items:center; gap:6px;
-    padding:7px 16px; border-radius:var(--radius); font-size:13px; font-weight:600;
-    border:1px solid var(--border2); background:var(--panel); color:var(--fg);
-    transition:all .15s;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border-radius: var(--radius); font-size: 13.5px; font-weight: 600;
+    border: 1px solid var(--border2); background: var(--panel); color: var(--fg);
+    transition: border-color .15s, background .15s; cursor: pointer;
   }
-  .btn:hover { border-color:var(--fg2); background:var(--panel); text-decoration:none; }
-  .btn-primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .btn-primary:hover { background:#7d4800; border-color:#7d4800; }
+  .btn:hover { border-color: var(--fg2); background: var(--panel); text-decoration: none; }
+  .btn-primary {
+    background: var(--fg); border-color: var(--fg); color: var(--bg);
+  }
+  .btn-primary:hover { background: #3a362e; border-color: #3a362e; }
 
-  /* ── Hero ── */
-  .hero { padding:64px 0 40px; }
+  #progress { position: fixed; top: 0; left: 0; height: 2px; width: 0; background: var(--accent); z-index: 101; }
+
+  /* ---- Hero ---- */
+  .hero { position: relative; padding: 118px 0 64px; }
   .eyebrow {
-    font-family:var(--mono); font-size:11.5px; letter-spacing:.16em;
-    text-transform:uppercase; color:var(--fg3); margin-bottom:18px;
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--fg3); margin-bottom: 18px;
   }
   .hero h1 {
-    font-family:var(--mono); font-size:clamp(32px,5vw,48px);
-    font-weight:800; letter-spacing:-.03em; line-height:1.15;
-    margin-bottom:16px;
+    font-family: var(--mono); font-size: clamp(34px, 5.5vw, 58px); font-weight: 700;
+    letter-spacing: -.035em; line-height: 1.08; margin-bottom: 18px;
+    color: var(--fg);
   }
-  .hero h1 .g { color:var(--accent); }
-  .hero p { font-size:16px; color:var(--fg2); max-width:540px; margin-bottom:28px; }
-  .hero-actions { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:28px; }
-  .badges {
-    display:flex; gap:18px; flex-wrap:wrap; margin-bottom:28px;
-    font-family:var(--mono); font-size:12.5px; color:var(--fg3);
-  }
-  .badges b { color:var(--fg); font-weight:600; }
-  .stats {
-    display:flex; gap:28px; flex-wrap:wrap; margin-bottom:48px; font-family:var(--mono);
-  }
-  .stat { display:flex; align-items:baseline; gap:8px; }
-  .stat b { font-size:22px; font-weight:700; color:var(--fg); }
-  .stat span { font-size:12px; color:var(--fg3); letter-spacing:.06em; }
+  .hero p.sub { font-size: 17px; color: var(--fg2); max-width: 620px; margin: 0 0 26px; }
 
-  /* ── Terminal ── */
+  .badges { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 28px; font-family: var(--mono); font-size: 12.5px; color: var(--fg3); }
+  .badges b { color: var(--fg); font-weight: 600; }
+
+  .install-bar {
+    max-width: 620px; margin: 0 0 36px; display: flex; align-items: center;
+    background: var(--code); border: 1px solid var(--border2); border-radius: var(--radius);
+    overflow: hidden; text-align: left;
+  }
+  .install-bar .prompt { color: var(--code-fg); font-family: var(--mono); padding: 0 0 0 14px; font-size: 13.5px; opacity: .55; user-select: none; }
+  .install-bar code {
+    flex: 1; background: none; border: none; padding: 13px 10px; color: var(--code-fg);
+    font-size: 12.5px; white-space: nowrap; overflow-x: auto; border-radius: 0;
+  }
+  .copy-btn {
+    background: none; border: none; border-left: 1px solid rgba(255,255,255,.14);
+    color: var(--code-fg); font-family: var(--mono); font-size: 12px; font-weight: 600;
+    padding: 13px 16px; cursor: pointer; opacity: .7; transition: opacity .15s; white-space: nowrap;
+  }
+  .copy-btn:hover { opacity: 1; }
+  .copy-btn.done { color: #7fc98d; opacity: 1; }
+
+  .stats { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 48px; font-family: var(--mono); }
+  .stat { display: flex; align-items: baseline; gap: 8px; }
+  .stat b { font-size: 22px; font-weight: 700; color: var(--fg); }
+  .stat span { font-size: 12px; color: var(--fg3); letter-spacing: .06em; }
+
+  /* ---- Terminal window ---- */
   .term {
-    background:var(--code); border:1px solid var(--border2); border-radius:var(--radius);
-    overflow:hidden; margin-bottom:48px;
+    border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border2);
+    margin: 0 auto; max-width: 860px; text-align: left; background: var(--code);
   }
   .term-bar {
-    display:flex; align-items:center; gap:7px; padding:10px 16px;
-    background:#282520; border-bottom:1px solid #3a3630;
+    background: #2a2721;
+    padding: 9px 14px; display: flex; align-items: center; gap: 7px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
   }
-  .term-bar i { width:10px; height:10px; border-radius:50%; }
-  .term-bar i:nth-child(1){background:#ff5f57;} .term-bar i:nth-child(2){background:#febc2e;} .term-bar i:nth-child(3){background:#28c840;}
-  .term-bar span { margin-left:8px; font-family:var(--mono); font-size:12px; color:#948b7a; }
+  .term-bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: #5c564b; }
+  .term-bar .d1 { background: #c9604f; } .term-bar .d2 { background: #d3a24a; } .term-bar .d3 { background: #6aa06c; }
+  .term-bar .t { margin-left: 8px; font-size: 11.5px; color: #a89f8d; font-family: var(--mono); }
   .term-body {
-    padding:20px 24px; font-family:var(--mono); font-size:13px;
-    line-height:1.75; color:var(--code-fg); overflow-x:auto;
+    background: var(--code); padding: 18px 20px; overflow-x: auto;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: var(--code-fg);
+    white-space: pre; min-height: 170px;
   }
-  .c { color:#948b7a; }
-  .g { color:#7fc98d; }
-  .b { color:#8ab4e8; }
-  .y { color:#e0b563; }
-  .r { color:#e58a7f; }
+  .term-body .ps1 { color: #c9a45c; }
+  .shot-cap { text-align: left; font-size: 12.5px; color: var(--fg3); margin-top: 12px; font-family: var(--mono); }
 
-  /* ── Sections ── */
-  section { padding:56px 0; }
-  .sec-title {
-    font-family:var(--mono); font-size:clamp(22px,3vw,28px);
-    font-weight:750; letter-spacing:-.02em; margin-bottom:8px;
+  /* ---- Sections ---- */
+  section { padding: 76px 0; position: relative; }
+  .sec-head { margin-bottom: 40px; }
+  .sec-num {
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .18em; color: var(--fg3);
+    text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 12px;
   }
-  .sec-sub { color:var(--fg2); font-size:15px; margin-bottom:36px; max-width:560px; }
+  .sec-num::after { content: ''; height: 1px; flex: 1; max-width: 100px; background: var(--border2); }
+  .sec-title { font-size: clamp(25px, 3.2vw, 34px); font-weight: 700; letter-spacing: -.022em; line-height: 1.25; }
+  .sec-sub { color: var(--fg2); margin-top: 10px; font-size: 15.5px; max-width: 680px; }
 
-  /* ── Demo tabs ── */
-  .demo-tabs {
-    display:flex; gap:8px; margin-bottom:24px; flex-wrap:wrap;
-    font-family:var(--mono); font-size:13px;
-  }
+  /* ---- Demo tabs ---- */
+  .demo-shell { max-width: 920px; margin: 0 auto; }
+  .demo-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: -1px; position: relative; z-index: 2; }
   .demo-tab {
-    padding:8px 16px; border-radius:var(--radius);
-    border:1px solid var(--border2); background:var(--panel);
-    color:var(--fg2); cursor:pointer; transition:all .15s;
+    font-family: var(--mono); font-size: 12.5px; padding: 9px 16px; cursor: pointer;
+    background: var(--bg2); border: 1px solid var(--border); border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0; color: var(--fg2);
   }
-  .demo-tab:hover, .demo-tab.active {
-    background:var(--fg); color:var(--bg); border-color:var(--fg);
+  .demo-tab:hover { color: var(--fg); }
+  .demo-tab.active {
+    background: var(--code); color: var(--code-fg); border-color: var(--border2); font-weight: 600;
   }
-  .demo-panel { display:none; }
-  .demo-panel.active { display:block; }
+  .demo-panel { display: none; }
+  .demo-panel.active { display: block; }
+  .demo-panel .term { border-radius: 0 0 var(--radius) var(--radius); max-width: none; }
 
-  /* ── Shots ── */
-  .shot {
-    border-radius:var(--radius); overflow:hidden;
-    border:1px solid var(--border2);
-    transition:transform .2s;
+  /* ---- Debug recipes ---- */
+  .debug-shell { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; }
+  .debug-list { display: flex; flex-direction: column; gap: 8px; }
+  .debug-item {
+    display: flex; gap: 10px; align-items: flex-start; text-align: left;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 13px 15px; cursor: pointer;
+    color: var(--fg); font-family: inherit;
   }
-  .shot:hover { transform:translateY(-2px); }
-  .shot img { display:block; width:100%; height:auto; }
-  .shot-cap {
-    text-align:left; font-size:12.5px; color:var(--fg3);
-    margin-top:12px; font-family:var(--mono);
+  .debug-item:hover { border-color: var(--border2); }
+  .debug-item.active { border-color: var(--fg); }
+  .debug-item .di-ico { display: none; }
+  .debug-item .di-text b { display: block; font-size: 14px; font-weight: 700; margin-bottom: 1px; }
+  .debug-item .di-text i { display: block; font-style: normal; font-size: 12.5px; color: var(--fg2); line-height: 1.5; }
+  .debug-item.active .di-text b { color: var(--accent); }
+  .debug-stage .term { max-width: none; }
+  .debug-takeaway {
+    margin-top: 12px; padding: 13px 16px; border-radius: var(--radius);
+    background: var(--panel); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    font-size: 13.5px; color: var(--fg2); line-height: 1.65;
   }
-  .demo-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .debug-takeaway b { color: var(--accent); font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; display: block; margin-bottom: 3px; }
+  @media (max-width: 900px) {
+    .debug-shell { grid-template-columns: 1fr; }
+    .debug-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+    .debug-item { min-width: 210px; flex-shrink: 0; }
+  }
 
-  /* ── Steps ── */
-  .steps { max-width:640px; }
-  .step { display:flex; gap:16px; margin-bottom:28px; }
+  /* ---- Bento features ---- */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .cell {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+  }
+  .cell:hover { border-color: var(--border2); }
+  .cell.wide { grid-column: span 4; }
+  .cell.mid { grid-column: span 3; }
+  .cell.narrow { grid-column: span 2; }
+  .cell h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .cell h3 .ico { display: none; }
+  .cell p { font-size: 14px; color: var(--fg2); }
+  .cell .mini-stat { font-family: var(--mono); font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; margin-bottom: 6px; }
+  .cell ul { list-style: none; margin-top: 10px; }
+  .cell ul li { font-size: 13px; color: var(--fg2); padding: 4px 0; display: flex; gap: 8px; align-items: flex-start; border-bottom: 1px dashed var(--border); }
+  .cell ul li:last-child { border-bottom: none; }
+  .cell ul li::before { content: "—"; color: var(--fg3); flex-shrink: 0; }
+  .cell pre { margin-top: 12px; }
+
+  /* ---- Steps ---- */
+  .steps-wrap { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .step { display: flex; gap: 18px; margin-bottom: 30px; position: relative; }
+  .step:last-child { margin-bottom: 0; }
+  .step:not(:last-child)::after {
+    content: ''; position: absolute; left: 15px; top: 42px; bottom: -16px; width: 1px;
+    background: var(--border2);
+  }
   .step-num {
-    width:28px; height:28px; border-radius:50%; flex-shrink:0;
-    background:var(--accent); color:#fff; font-weight:700; font-size:13px;
-    display:flex; align-items:center; justify-content:center;
+    width: 31px; height: 31px; border-radius: var(--radius); flex-shrink: 0; position: relative; z-index: 1;
+    background: var(--fg); color: var(--bg); font-weight: 700; font-size: 13.5px; font-family: var(--mono);
+    display: flex; align-items: center; justify-content: center;
   }
-  .step-body { flex:1; }
-  .step-body h4 { font-size:15px; font-weight:700; margin-bottom:4px; }
-  .step-body p { font-size:14px; color:var(--fg2); margin-bottom:10px; }
-  pre {
-    background:var(--code); border:1px solid var(--border2);
-    border-radius:var(--radius); padding:16px 20px; overflow-x:auto;
-    font-size:13px; line-height:1.7; color:var(--code-fg);
-  }
-  pre code { background:none; padding:0; color:inherit; font-size:inherit; }
-  code { background:var(--bg2); padding:2px 6px; border-radius:4px; font-size:.88em; color:var(--green); }
+  .step-body { flex: 1; padding-top: 3px; }
+  .step-body h4 { font-size: 15.5px; margin-bottom: 5px; font-weight: 700; }
+  .step-body p { font-size: 14px; color: var(--fg2); margin-bottom: 10px; }
 
-  /* ── Command table ── */
-  .cmd-table {
-    width:100%; border-collapse:collapse; font-size:13.5px;
-    border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;
+  /* copyable pre */
+  .pre-wrap { position: relative; }
+  .pre-wrap .copy-btn { position: absolute; top: 8px; right: 8px; padding: 5px 11px; border-radius: 4px; border: 1px solid rgba(255,255,255,.18); font-size: 11px; opacity: 0; transition: opacity .15s; }
+  .pre-wrap:hover .copy-btn { opacity: .7; }
+  .pre-wrap .copy-btn.done { opacity: 1; }
+
+  /* ---- Command explorer ---- */
+  .explorer {
+    border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    background: var(--panel);
   }
+  .explorer-tools { display: flex; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--bg2); flex-wrap: wrap; }
+  .explorer-tools input {
+    flex: 1; min-width: 190px; background: var(--panel); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 9px 13px; color: var(--fg); font-family: var(--mono); font-size: 13px;
+    outline: none;
+  }
+  .explorer-tools input:focus { border-color: var(--accent); }
+  .explorer-tools input::placeholder { color: var(--fg3); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: 12px; font-family: var(--mono); padding: 5px 12px; border-radius: var(--radius);
+    border: 1px solid var(--border2); background: transparent; color: var(--fg2); cursor: pointer;
+  }
+  .chip:hover { border-color: var(--fg2); color: var(--fg); }
+  .chip.active { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+  .explorer-count { padding: 9px 16px; font-family: var(--mono); font-size: 11.5px; color: var(--fg3); border-bottom: 1px solid var(--border); }
+  .explorer-count b { color: var(--accent); }
+  .cmd-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .cmd-table th {
-    text-align:left; padding:10px 14px; background:var(--bg2);
-    color:var(--fg2); font-weight:600; font-size:12px;
-    text-transform:uppercase; letter-spacing:.04em;
-    border-bottom:1px solid var(--border);
+    text-align: left; padding: 11px 16px; background: var(--bg2);
+    color: var(--fg3); font-weight: 600; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+    font-family: var(--mono); border-bottom: 1px solid var(--border);
   }
-  .cmd-table td { padding:10px 14px; border-bottom:1px solid var(--border); }
-  .cmd-table tbody tr:last-child td { border-bottom:none; }
-  .cmd-table tbody tr:hover { background:var(--bg2); }
-  .tag {
-    display:inline-block; font-size:11px; padding:2px 8px;
-    border-radius:4px; font-weight:600;
-  }
-  .tag-low { background:rgba(46,125,68,.1); color:var(--green); }
-  .tag-mid { background:rgba(163,98,0,.1); color:var(--warn); }
-  .tag-high { background:rgba(179,54,42,.1); color:var(--red); }
+  .cmd-table td { padding: 11px 16px; border-bottom: 1px solid var(--border); }
+  .cmd-table tr:last-child td { border-bottom: none; }
+  .cmd-table tbody tr:hover td { background: rgba(46,125,68,.04); }
+  .cmd-table code { font-size: 12.5px; }
+  .cmd-table td:first-child { color: var(--fg2); font-size: 12.5px; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 10.5px; padding: 2px 9px; border-radius: 3px; font-weight: 700; letter-spacing: .04em; font-family: var(--mono); }
+  .tag-low { background: rgba(46,125,68,.1); color: var(--green); border: 1px solid rgba(46,125,68,.3); }
+  .tag-mid { background: rgba(163,98,0,.1); color: var(--warn); border: 1px solid rgba(163,98,0,.3); }
+  .tag-high { background: rgba(179,54,42,.09); color: var(--red); border: 1px solid rgba(179,54,42,.3); }
+  .empty-row td { text-align: center; color: var(--fg3); padding: 28px; font-family: var(--mono); }
 
-  /* ── Feature cards ── */
-  .feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
-  .feat-card {
-    background:var(--panel); border:1px solid var(--border);
-    border-radius:var(--radius); padding:20px;
-  }
-  .feat-card h4 {
-    font-family:var(--mono); font-size:13px; font-weight:700;
-    color:var(--accent); margin-bottom:8px;
-  }
-  .feat-card p { font-size:13.5px; color:var(--fg2); line-height:1.65; }
-
-  /* ── Arch ── */
+  /* ---- Extend / Arch ---- */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; }
   .arch {
-    background:var(--code); border:1px solid var(--border2);
-    border-radius:var(--radius); padding:24px;
-    font-family:var(--mono); font-size:13px; line-height:2;
-    color:#948b7a; overflow-x:auto;
+    background: var(--code); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 22px; font-family: var(--mono);
+    font-size: 12.5px; line-height: 2.05; color: var(--code-fg); overflow-x: auto;
   }
-  .arch .l { color:#7fc98d; font-weight:600; }
+  .arch .layer { color: #e0b563; }
+  .arch .note { color: #948b7a; }
+  .arch .arr { color: #6f6757; }
 
-  /* ── Family ── */
-  .fam-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
-  .fam-card {
-    display:block; padding:20px 22px; border-radius:var(--radius);
-    border:1px solid var(--border); background:var(--panel);
-    color:var(--fg); text-decoration:none; transition:all .15s;
-  }
-  .fam-card:hover { border-color:var(--accent); transform:translateY(-2px); text-decoration:none; }
-  .fam-card .name { font-family:var(--mono); font-weight:700; font-size:15px; margin-bottom:6px; }
-  .fam-card .desc { font-size:13px; color:var(--fg2); line-height:1.5; }
-  .fam-card.now { border-color:var(--accent); background:rgba(154,91,0,.06); }
-  .fam-card.now .name { color:var(--accent); }
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 32px; }
 
-  /* ── Footer ── */
-  footer {
-    border-top:1px solid var(--border); padding:40px 0;
-    font-size:13px; color:var(--fg3);
-  }
-  .footer-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-bottom:24px; }
-  .foot-label {
-    font-family:var(--mono); font-size:11px; letter-spacing:.12em;
-    text-transform:uppercase; color:var(--fg3); margin-bottom:8px;
-  }
-  .footer-grid p { margin-bottom:3px; }
-  footer a { color:var(--fg2); }
-  footer a:hover { color:var(--fg); }
+  /* ---- Family ---- */
+  .fam-card { display:block; padding:20px 22px; border-radius:var(--radius); border:1px solid var(--border); background:var(--panel); color:var(--fg); text-decoration:none; }
+  .fam-card:hover { border-color: var(--fg2); text-decoration:none; }
+  .fam-card .fam-now { display:inline-block; font-size:10.5px; font-weight:700; padding:1px 8px; border-radius:3px; margin-left:8px; vertical-align:middle; }
 
-  /* ── Back top ── */
-  .back-top {
-    position:fixed; bottom:24px; right:24px; z-index:99;
-    width:40px; height:40px; border-radius:var(--radius);
-    background:var(--panel); border:1px solid var(--border2);
-    color:var(--fg); font-size:16px; cursor:pointer;
-    opacity:0; pointer-events:none; transition:all .2s;
-    display:flex; align-items:center; justify-content:center;
-  }
-  .back-top.show { opacity:1; pointer-events:auto; }
-  .back-top:hover { border-color:var(--fg2); }
+  /* ---- Footer ---- */
+  footer { border-top: 1px solid var(--border); padding: 44px 0 36px; background: var(--bg2); }
+  .foot-grid { display: flex; justify-content: space-between; gap: 28px; flex-wrap: wrap; margin-bottom: 26px; }
+  .foot-brand { font-family: var(--mono); font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .foot-brand .dot { width: 9px; height: 9px; background: var(--accent); }
+  .foot-desc { color: var(--fg3); font-size: 13px; margin-top: 8px; max-width: 300px; }
+  .foot-col h5 { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--fg3); margin-bottom: 12px; }
+  .foot-col a { display: block; color: var(--fg2); font-size: 13.5px; padding: 3px 0; }
+  .foot-col a:hover { color: var(--fg); text-decoration: none; }
+  .foot-bottom { border-top: 1px solid var(--border); padding-top: 18px; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--fg3); }
+  .foot-bottom a { color: var(--fg2); }
 
-  @media(max-width:768px){
-    .demo-grid, .feat-grid, .fam-grid, .footer-grid { grid-template-columns:1fr; }
-    .nav-links { display:none; }
-    .hero { padding:48px 0 32px; }
-    section { padding:40px 0; }
-    .stats { gap:18px; }
+  /* ---- Reveal on scroll ---- */
+  .js .reveal { opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
+  .js .reveal.visible { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .js .reveal { opacity: 1; transform: none; }
+  }
+
+  @media (max-width: 900px) {
+    .bento { grid-template-columns: repeat(2, 1fr); }
+    .cell.wide, .cell.mid, .cell.narrow { grid-column: span 2; }
+    .two-col { grid-template-columns: 1fr; gap: 24px; }
+    .nav-links { display: none; }
+    .hero { padding: 96px 0 48px; }
+    section { padding: 56px 0; }
+    .install-bar { flex-wrap: wrap; }
+    .install-bar code { white-space: normal; word-break: break-all; }
+  }
+  @media (max-width: 560px) {
+    .bento { grid-template-columns: 1fr; }
+    .cell.wide, .cell.mid, .cell.narrow { grid-column: span 1; }
+    .explorer-tools { flex-direction: column; }
+  }
+
+  /* ---- compat: screenshots & feature blocks ---- */
+  .shot {
+    border-radius: var(--radius); overflow: hidden;
+    border: 1px solid var(--border2); background: var(--code);
+    margin: 0 auto; max-width: 100%; text-align: left;
+    box-shadow: 0 6px 28px rgba(33,31,26,.16);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+  .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+  .cell, .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+  }
+  .cell:hover, .card:hover { border-color: var(--border2); }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .card p { font-size: 14px; color: var(--fg2); }
+  .feat-row {
+    display:grid; grid-template-columns:1fr 1fr; gap:36px;
+    align-items:center; margin-bottom:56px;
+  }
+  .feat-row:last-child { margin-bottom:0; }
+  .feat-row.reverse .feat-text { order:2; }
+  .feat-row h3 { font-size:21px; font-weight:700; letter-spacing:-.015em; margin-bottom:12px; }
+  .feat-row p { color:var(--fg2); font-size:15px; margin-bottom:14px; }
+  .feat-list { list-style:none; }
+  .feat-list li {
+    padding:6px 0; font-size:14px; color:var(--fg2);
+    display:flex; gap:10px; align-items:flex-start;
+    border-bottom:1px dashed var(--border);
+  }
+  .feat-list li:last-child { border-bottom:none; }
+  .feat-list li::before { content:"\2713"; color:var(--green); font-weight:700; flex-shrink:0; }
+  .table-wrap {
+    border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;
+    background: var(--panel);
+  }
+  @media (max-width: 768px) {
+    .feat-row { grid-template-columns:1fr; gap:24px; }
+    .feat-row.reverse .feat-text { order:0; }
+    .grid-3 { grid-template-columns:1fr; }
   }
 </style>
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 
-<nav>
+<div id="progress"></div>
+
+
+<nav id="nav">
   <div class="nav-inner">
     <div class="logo"><span class="dot"></span>k8stoolbox</div>
     <div class="nav-links">
@@ -283,58 +411,71 @@
 
 <!-- Hero -->
 <div class="hero">
-  <div class="eyebrow">offline kubernetes ops toolbox</div>
-  <h1><span class="g">K8sToolbox</span></h1>
-  <p>离线 Kubernetes 运维工具箱。备份、升级、部署、巡检、排障、清理——一套 shell 覆盖日常操作。</p>
-  <div class="hero-actions">
-    <a class="btn btn-primary" href="#quickstart">快速开始</a>
-    <a class="btn" href="https://github.com/yi-nology/k8stoolbox">View on GitHub</a>
-    <a class="btn" href="#extend">嵌入到你的工程 →</a>
-  </div>
-  <div class="badges">
-    <b>v0.1.1</b>
-    <span>Bash <b>3.2+</b></span>
-    <span>零外网依赖</span>
-    <span>Apache-2.0</span>
-    <span>基于 <b>shellkit</b></span>
-  </div>
-  <div class="stats">
-    <div class="stat"><b>21</b><span>子命令</span></div>
-    <div class="stat"><b>16</b><span>巡检项</span></div>
-    <div class="stat"><b>7</b><span>测试文件</span></div>
-    <div class="stat"><b>0</b><span>外部依赖</span></div>
-  </div>
+    <div class="eyebrow">offline kubernetes ops toolbox</div>
+    <h1>K8sToolbox</h1>
+    <p class="sub">离线可用、可交互、可扩展的 Kubernetes 运维工具箱。<br>备份 · 升级 · 部署 · 巡检 · 排障 · 清理 · 打包——一套 shell 全覆盖。</p>
 
-  <div class="term">
-    <div class="term-bar"><i></i><i></i><i></i><span>k8stoolbox --help</span></div>
-    <div class="term-body"><span class="c">Usage:</span> k8stoolbox [&lt;options&gt;] &lt;command&gt; [&lt;args&gt;]
+    <div class="badges">
+      <span>v<b>0.1.2</b></span>
+      <span>Bash <b>3.2+</b></span>
+      <span><b>0</b> 外部依赖</span>
+      <span>Apache-<b>2.0</b></span>
+      <span>基于 <b>shellkit</b></span>
+    </div>
+
+    <div class="install-bar">
+      <span class="prompt">$</span>
+      <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash</code>
+      <button class="copy-btn" data-copy="#install-cmd">复制</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>21</b><span>子命令</span></div>
+      <div class="stat"><b>8</b><span>测试文件</span></div>
+      <div class="stat"><b>0</b><span>外部依赖</span></div>
+      <div class="stat"><b>v1</b><span>公开 API</span></div>
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><i class="d1"></i><i class="d2"></i><i class="d3"></i><span class="t">k8stoolbox --help</span></div>
+      <div class="term-body"><span class="ps1">$</span> k8stoolbox --help
+<span class="c">Usage: k8stoolbox [&lt;options&gt;] &lt;command&gt; [&lt;args&gt;]</span>
 
 <span class="c">Commands:</span>
-  <span class="b">api</span>       打印公开 API 文档
-  <span class="b">audit</span>     安全基线审计（RBAC/网络/Pod/Secret）
-  <span class="b">backup</span>    备份集群数据（etcd/资源/配置/verify/diff/status/prune）
-  <span class="b">cheat</span>     离线命令速查卡
-  <span class="b">clean</span>     清理无用对象（pods/jobs/images/logs）
-  <span class="b">collect</span>   打包运维现场（巡检+日志+空间+备份索引）
-  <span class="b">deploy</span>    离线部署（preflight/init/join/addon/app）
-  <span class="b">diag</span>      排障取材（pod/node/network/api）
-  <span class="b">doctor</span>    工具链与工程自检
-  <span class="b">embed</span>     嵌出基础库到别的工程（to DIR | api）
-  <span class="b">export</span>    轻量集群状态导出（YAML 清单）
-  <span class="b">extend</span>    扩展管理（list/path/new/doc）
-  <span class="b">health</span>    集群健康巡检（只读），支持 --json
-  <span class="b">llms</span>      AI 参考文档
-  <span class="b">logs</span>      日志收集（collect/pod/events/node）
-  <span class="b">restore</span>   从备份恢复（默认演练，--apply 才动手）
-  <span class="b">space</span>     空间用量（report/analyze）
-  <span class="b">upgrade</span>   集群升级（precheck/plan/backup/apply/status）
-  <span class="b">version</span>   版本信息
-  <span class="b">watch</span>     持续监控（间隔巡检+状态变化告警）</div>
-  </div>
-</div>
+  <span class="g">api</span>  打印公开 API 文档
+  <span class="g">audit</span>  安全基线审计（RBAC/网络/Pod/Secret/节点）
+  <span class="g">backup</span>  离线备份集群数据（etcd/资源/配置）
+  <span class="g">cheat</span>  离线命令速查卡
+  <span class="g">clean</span>  清理无用对象（pods/jobs/images/logs）
+  <span class="g">collect</span>  打包运维现场（巡检+日志+空间+备份索引）
+  <span class="g">deploy</span>  离线部署（preflight/init/join/addon/app）
+  <span class="g">diag</span>  排障取材（pod/node/network/api）
+  <span class="g">doctor</span>  工具链与工程自检
+  <span class="g">embed</span>  嵌出基础库到别的工程（to DIR | api）
+  <span class="g">export</span>  轻量集群状态导出（YAML 清单，适合 git 管理）
+  <span class="g">extend</span>  扩展管理（list/path/new/doc）
+  <span class="g">health</span>  集群健康巡检（只读）
+  <span class="g">llms</span>  打印 AI 参考文档（同 docs/llms.txt）
+  <span class="g">logs</span>  日志收集（collect/pod/events/node）
+  <span class="g">restore</span>  从备份恢复（etcd/resources/config）
+  <span class="g">space</span>  空间用量（report/analyze）
+  <span class="g">upgrade</span>  集群升级（precheck/plan/backup/apply/status）
+  <span class="g">version</span>  打印版本
+  <span class="g">watch</span>  持续监控集群健康（间隔巡检+状态变化告警）
+  <span class="g">hello</span>  示例扩展：打个招呼
 
-<!-- Demos -->
-<section id="demos">
+Options:
+  -h, --help        show this help
+  -V, --version     show version
+  <span class="g">--verbose</span>  enable debug output
+  <span class="g">--no-color</span>  disable colored output
+  -y, --yes         non-interactive, use defaults</div>
+    </div>
+    <div class="shot-cap">真实输出 · 退出码即接口 · stdout 只给数据</div>
+  </div>
+
+  <section id="demos">
+    <div class="sec-num">01 — live demos</div>
   <div class="eyebrow">01 — live demos</div>
   <h2 class="sec-title">看它跑起来</h2>
   <p class="sec-sub">全部截自真实集群操作。stdout 是数据，日志在 stderr——管道里永远干净。</p>
@@ -376,6 +517,7 @@
 
 <!-- Quick start -->
 <section id="quickstart">
+    <div class="sec-num">02 — quick start</div>
   <div class="eyebrow">02 — quick start</div>
   <h2 class="sec-title">三步上手</h2>
   <p class="sec-sub">在线一行安装，离线克隆即用。装完立刻 doctor 自证。</p>
@@ -417,6 +559,7 @@ k8stoolbox cheat           <span class="c"># 速查卡</span></code></pre>
 
 <!-- Commands -->
 <section id="commands">
+    <div class="sec-num">03 — commands</div>
   <div class="eyebrow">03 — commands</div>
   <h2 class="sec-title">21 条命令，按场景分组</h2>
   <p class="sec-sub">风险等级驱动交互确认策略——high 默认拒绝，clean 默认演练。</p>
@@ -479,6 +622,7 @@ k8stoolbox cheat           <span class="c"># 速查卡</span></code></pre>
 
 <!-- Features -->
 <section id="features">
+    <div class="sec-num">04 — features</div>
   <div class="eyebrow">04 — features</div>
   <h2 class="sec-title">为离线机房而生</h2>
   <p class="sec-sub">不访问外网、不依赖框架、不猜你的环境——缺什么明说，查不到的项优雅 SKIP。</p>
@@ -513,6 +657,7 @@ k8stoolbox cheat           <span class="c"># 速查卡</span></code></pre>
 
 <!-- Extend -->
 <section id="extend">
+    <div class="sec-num">05 — extend & embed</div>
   <div class="eyebrow">05 — extend &amp; embed</div>
   <h2 class="sec-title">给别人留钩子</h2>
   <p class="sec-sub">扩展与内置同权；嵌入只拷能力层，界面让对方自己长。</p>
@@ -559,6 +704,7 @@ k8s_kubectl get nodes</code></pre>
 
 <!-- Architecture -->
 <section id="arch">
+    <div class="sec-num">06 — architecture</div>
   <div class="eyebrow">06 — architecture</div>
   <h2 class="sec-title">四层，各认下一层的接口</h2>
   <p class="sec-sub">k8s_* / k8tb_* 是公开 API，破坏性改动升 K8TB_API_VERSION。</p>
@@ -580,49 +726,55 @@ k8s_kubectl get nodes</code></pre>
 </section>
 
 <!-- Family -->
-<section id="family">
-  <div class="eyebrow">07 — family</div>
-  <h2 class="sec-title">同族产品</h2>
-  <p class="sec-sub">同一套 shellkit 架构的离线运维三件套——集群、主机、虚拟机全覆盖。</p>
-
-  <div class="fam-grid">
-    <a class="fam-card now" href="https://yi-nology.github.io/k8stoolbox/">
-      <div class="name">k8stoolbox</div>
-      <div class="desc">Kubernetes 备份 · 升级 · 巡检 · 排障</div>
-    </a>
-    <a class="fam-card" href="https://yi-nology.github.io/linuxtoolbox/">
-      <div class="name">linuxtoolbox</div>
-      <div class="desc">Linux 主机巡检 · 磁盘 · 备份 · 安全基线</div>
-    </a>
-    <a class="fam-card" href="https://yi-nology.github.io/vmtoolbox/">
-      <div class="name">vmtoolbox</div>
-      <div class="desc">虚拟机生命周期 · 快照 · 迁移 · 巡检</div>
-    </a>
-  </div>
-</section>
+<section id="family" class="steps-wrap" style="padding:56px 0;">
+    <div class="sec-num">07 — same family</div>
+    <div style="text-align:center;">
+      <h2 style="font-family:var(--mono); font-size:clamp(22px,3vw,28px); font-weight:700; letter-spacing:-.022em; margin-bottom:8px;">同族产品</h2>
+      <p style="color:var(--fg2); margin-bottom:28px; font-size:15px;">同一套 shellkit 架构的离线运维三件套 —— 集群、主机、虚拟机全覆盖</p>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; max-width:920px; margin:0 auto; text-align:left;">
+        <a class="fam-card" href="https://yi-nology.github.io/k8stoolbox/" style="border-color:#2e7d44; background:rgba(46,125,68,.07);">
+          <div style="font-weight:700; font-size:16px; margin-bottom:6px;">K8sToolbox<span class="fam-now" style="background:rgba(46,125,68,.1); color:#2e7d44; border-color:var(--border2);">当前</span></div>
+          <div style="font-size:13.5px; color:var(--fg2); line-height:1.55;">Kubernetes 备份 · 升级 · 巡检 · 排障</div>
+        </a>
+        <a class="fam-card" href="https://yi-nology.github.io/vmtoolbox/" style="">
+          <div style="font-weight:700; font-size:16px; margin-bottom:6px;">vmToolbox</div>
+          <div style="font-size:13.5px; color:var(--fg2); line-height:1.55;">虚拟机生命周期 · 快照 · 迁移 · 巡检</div>
+        </a>
+      </div>
+    </div>
+  </section>
 
 </div>
 
 <footer>
   <div class="container">
-    <div class="footer-grid">
+    <div class="foot-grid">
       <div>
-        <p class="foot-label">产品</p>
-        <p><a href="#demos">演示</a> · <a href="#commands">命令</a> · <a href="#quickstart">安装</a></p>
-        <p><a href="https://github.com/yi-nology/k8stoolbox/releases">Releases</a></p>
+        <div class="foot-brand"><span class="dot"></span> K8sToolbox</div>
+        <p class="foot-desc">离线可用、可交互、可扩展的 Kubernetes 运维工具箱。基于 shellkit 装配，Bash 3.2+。</p>
       </div>
-      <div>
-        <p class="foot-label">开发者</p>
-        <p><a href="https://github.com/yi-nology/k8stoolbox">GitHub</a> · <a href="llms.txt">llms.txt</a></p>
-        <p><a href="https://github.com/yi-nology/shellkit">shellkit</a> · <a href="#arch">架构</a></p>
+      <div class="foot-col">
+        <h5>产品</h5>
+        <a href="#commands">命令一览</a>
+        <a href="#quickstart">安装</a>
+        <a href="https://github.com/yi-nology/k8stoolbox/releases">Releases</a>
       </div>
-      <div>
-        <p class="foot-label">同族</p>
-        <p><a href="https://yi-nology.github.io/linuxtoolbox/">linuxtoolbox</a> · <a href="https://yi-nology.github.io/vmtoolbox/">vmtoolbox</a></p>
-        <p><a href="https://github.com/yi-nology">yi-nology</a></p>
+      <div class="foot-col">
+        <h5>开发者</h5>
+        <a href="https://github.com/yi-nology/k8stoolbox">GitHub 仓库</a>
+        <a href="https://yi-nology.github.io/k8stoolbox/llms.txt">llms.txt（AI 入口）</a>
+        <a href="https://github.com/yi-nology/shellkit">shellkit 库</a>
+      </div>
+      <div class="foot-col">
+        <h5>同族项目</h5>
+        <a href="https://yi-nology.github.io/vmtoolbox/">vmToolbox</a>（虚拟机生命周期 运维）
+        <a href="https://github.com/yi-nology">yi-nology</a>
       </div>
     </div>
-    <p>Apache-2.0 · © 2026 yi-nology · 把复杂运维变简单</p>
+    <div class="foot-bottom">
+      <span>Apache-2.0 · © 2026 yi-nology</span>
+      <span>文档与反馈 → GitHub</span>
+    </div>
   </div>
 </footer>
 
@@ -645,5 +797,42 @@ window.addEventListener('scroll', () => btn.classList.toggle('show', window.scro
 btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 </script>
 
+
+<script>
+// ---------- copy buttons ----------
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.copy-btn');
+  if (!btn) return;
+  const sel = btn.getAttribute('data-copy');
+  const el = sel ? document.querySelector(sel) : btn.closest('.pre-wrap')?.querySelector('pre');
+  const text = (el?.textContent || '').trim();
+  try { await navigator.clipboard.writeText(text); } catch (_) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  const old = btn.textContent;
+  btn.textContent = '已复制 \u2713'; btn.classList.add('done');
+  setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 1600);
+});
+
+// ---------- nav scroll state + progress ----------
+const nav = document.getElementById('nav');
+const progress = document.getElementById('progress');
+function onScroll() {
+  if (nav) nav.classList.toggle('scrolled', window.scrollY > 12);
+  if (progress) {
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
+  }
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+// ---------- reveal on scroll ----------
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('visible'); io.unobserve(en.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
 </body>
 </html>
