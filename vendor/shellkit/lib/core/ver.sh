@@ -76,15 +76,15 @@ _sk_ver_pre_cmp() {
         ;;
     esac
     if [ -z "$__x" ] && [ -n "$__y" ]; then
-      printf '%s' '-1'
+      printf '%s\n' '-1'
       return 0
     fi
     if [ -n "$__x" ] && [ -z "$__y" ]; then
-      printf '%s' '1'
+      printf '%s\n' '1'
       return 0
     fi
     [ -n "$__x" ] || {
-      printf '%s' '0'
+      printf '%s\n' '0'
       return 0
     }
     case "$__x" in
@@ -94,15 +94,15 @@ _sk_ver_pre_cmp() {
             if [ "$__x" = "$__y" ]; then
               :
             elif [ "$__x" \< "$__y" ]; then
-              printf '%s' '-1'
+              printf '%s\n' '-1'
               return 0
             else
-              printf '%s' '1'
+              printf '%s\n' '1'
               return 0
             fi
             ;;
           *)
-            printf '%s' '1'
+            printf '%s\n' '1'
             return 0
             ;;
         esac
@@ -110,16 +110,16 @@ _sk_ver_pre_cmp() {
       *)
         case "$__y" in
           *[!0-9]*)
-            printf '%s' '-1'
+            printf '%s\n' '-1'
             return 0
             ;;
           *)
             if [ "$((10#$__x))" -lt "$((10#$__y))" ]; then
-              printf '%s' '-1'
+              printf '%s\n' '-1'
               return 0
             fi
             if [ "$((10#$__x))" -gt "$((10#$__y))" ]; then
-              printf '%s' '1'
+              printf '%s\n' '1'
               return 0
             fi
             ;;
@@ -127,7 +127,7 @@ _sk_ver_pre_cmp() {
         ;;
     esac
   done
-  printf '%s' '0'
+  printf '%s\n' '0'
 }
 
 # _sk_ver_field V N —— 取第 N 段（0 起）；不足的段当 0
@@ -151,12 +151,12 @@ _sk_ver_field() {
       return 0
     fi
     if [ -z "$__v" ]; then
-      printf '%s' '0'
+      printf '%s\n' '0'
       return 0
     fi
     __i=$((__i + 1))
   done
-  printf '%s' '0'
+  printf '%s\n' '0'
   return 0
 }
 
@@ -185,29 +185,29 @@ ver_cmp() {
     __x=$(_sk_ver_field "$__a" "$__i")
     __y=$(_sk_ver_field "$__b" "$__i")
     if [ "$__x" -lt "$__y" ]; then
-      printf '%s' '-1'
+      printf '%s\n' '-1'
       return 0
     fi
     if [ "$__x" -gt "$__y" ]; then
-      printf '%s' '1'
+      printf '%s\n' '1'
       return 0
     fi
     __i=$((__i + 1))
   done
   # 核心相等，接着比预发布（semver 口径：正式版 > 同核心的预发布）
   if [ -z "$__pre_a" ] && [ -z "$__pre_b" ]; then
-    printf '%s' '0'
+    printf '%s\n' '0'
     return 0
   fi
   if [ -z "$__pre_a" ]; then
-    printf '%s' '1'
+    printf '%s\n' '1'
     return 0
   fi
   if [ -z "$__pre_b" ]; then
-    printf '%s' '-1'
+    printf '%s\n' '-1'
     return 0
   fi
-  printf '%s' "$(_sk_ver_pre_cmp "$__pre_a" "$__pre_b")"
+  printf '%s\n' "$(_sk_ver_pre_cmp "$__pre_a" "$__pre_b")"
   return 0
 }
 

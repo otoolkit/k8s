@@ -563,6 +563,12 @@ conf_set() {
   if _sk_fs_dry_run "conf-set" "$__key"; then
     return 0
   fi
+  # 可写性前置检查：/dev/null、/proc 等特殊文件会让 mktemp 报 cryptic 错误
+  __origin=$(dirname "$__file")
+  if [ ! -w "$__origin" ] || { [ -f "$__file" ] && [ ! -w "$__file" ]; }; then
+    log_error "$(_t 'configuration file is not writable'): $__file"
+    return "$SK_PRECOND"
+  fi
   __origin=$(conf_get "$__key")
   if conf_has "$__key" && [ "$__value" = "$__origin" ]; then
     return 0

@@ -212,3 +212,23 @@ lock_held() {
   printf '%s\n' "${__pid:-}"
   return 0
 }
+
+# lock_pid NAME —— 只输出持有者 pid（不占时不输出，返回 1）
+# @exitcode 0 输出了 pid
+# @exitcode 1 没锁（stdout 空）
+# @exitcode 2 锁名非法
+# @stability stable
+lock_pid() {
+  local __name=${1:-} __dir __pid
+  if ! _sk_lock_name_ok "$__name"; then
+    return "$SK_USAGE"
+  fi
+  __dir=$(_sk_lock_path "$__name")
+  if [ ! -d "$__dir" ]; then
+    return 1
+  fi
+  __pid=$(cat "$__dir/pid" 2>/dev/null || true)
+  [ -n "$__pid" ] || return 1
+  printf '%s\n' "$__pid"
+  return 0
+}
