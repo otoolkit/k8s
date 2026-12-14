@@ -5,16 +5,25 @@
 ## [0.1.5] - 2026-12-14
 
 ### Added
-- **shellkit 发现链**：多个工具箱组装进一个新工程时只留一份库。
-  bootstrap 按 `$SHELLKIT_DIR` → `../shellkit` → `vendor/shellkit` →
-  `~/.local/share/shellkit` → `/usr/local/share/shellkit` 先命中先用；
-  独立发布没有同级目录时仍用自带 vendor，离线克隆即用不变。
-  新增 `lib/find_shellkit.sh`，出参 `SHELLKIT_ROOT` / `SHELLKIT_LIB`。
+- **shellkit 可剥离 + 组装共用一份库**：多个工具箱可组装进同一个新工程，
+  只留一份 shellkit。`lib/find_shellkit.sh` 查找链（先命中先用）：
+  `$SHELLKIT_DIR` → `../vendor/shellkit`（组装根共享副本）→ `../shellkit`
+  （同级检出）→ `vendor/shellkit`（自带）→ `$PROJECT_HOME/vendor/shellkit`
+  → `~/.local/share/shellkit` → `/usr/local/share/shellkit`。
+  独立发布没有同级/上级候选时仍用自带 vendor，离线克隆即用不变。
+  出参 `SHELLKIT_ROOT` / `SHELLKIT_LIB` / `SHELLKIT_LOADED`。
+- **加载守卫**：`load_shellkit` 进程内只 source 一次 shellkit。
+  同一 bash 里 source 多个工程的 bootstrap 不会再重置 `SK_CLI_NAMES` 等全局，
+  先注册的子命令不会被冲掉。
 - `doctor` / `version` 报**实际用的那份** shellkit（带路径），不再写死 vendor。
 
 ### Fixed
 - **`embed` 漏拷 `find_shellkit.sh`**：嵌出的库直接挂（缺文件）。
 - `version` 的 vendor 兜底路径写成 `/vendor/shellkit`（少了 `APP_ROOT`）。
+
+### Changed
+- `embed` 不再强制自带 `vendor/shellkit`：有就镜像一份，没有也能嵌出，
+  对方靠查找链用共享 shellkit。
 
 ## [0.1.4] - 2026-12-14
 
