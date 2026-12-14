@@ -88,11 +88,22 @@ k8s_context_args() {
 
 # k8s_kubectl [KUBECTL_ARGS...] —— 带上 context/kubeconfig 跑 kubectl
 k8s_kubectl() {
-  local __g="" __g_args=()
+  local __g="" __g_args=() __a="" __has_rt=0
   k8s_context_args __g
   if [ -n "$__g" ]; then
     # shellcheck disable=SC2206
     __g_args=($__g)
+  fi
+  # 统一超时（issue#14）：宿主机 kubeconfig 指向打不通的 context（隧道黑洞）时，
+  # 每个 kubectl 调用都可能干等 TCP 超时几分钟；调用点没显式给
+  # --request-timeout 就注入默认值（K8S_CMD_TIMEOUT，默认 10s）
+  for __a in "$@"; do
+    case "$__a" in
+      --request-timeout*) __has_rt=1 ;;
+    esac
+  done
+  if [ "$__has_rt" -eq 0 ]; then
+    set -- --request-timeout="${K8S_CMD_TIMEOUT:-10s}" "$@"
   fi
   # --verbose 时把每次 kubectl 调用打到**入口 stderr**（fd9，见 lib/app.sh）：
   # 调用点的 2>/dev/null、>file 2>&1 只影响 fd2，既不会吞掉 debug、
@@ -143,14 +154,23 @@ k8s_need_kubectl() {
 }
 
 # k8s_cluster_reachable —— apiserver 可达性；不可达返回 SK_PRECOND
+# 进程内缓存（issue#14）：health all 的每个检查、菜单 banner 的每轮重绘都会探测，
+# 黑洞 context 下每次 10s+；同一进程只探一次，结果存 _K8TB_REACHABLE（1/0）
 k8s_cluster_reachable() {
+  case "${_K8TB_REACHABLE:-}" in
+    1) return 0 ;;
+    0) return "$SK_PRECOND" ;;
+  esac
   if ! k8s_need_kubectl; then
+    _K8TB_REACHABLE=0
     return "$SK_PRECOND"
   fi
-  if ! run --no-die k8s_kubectl version --request-timeout=10s >/dev/null 2>&1; then
+  if ! run --no-die k8s_kubectl version >/dev/null 2>&1; then
     log_error "无法连接集群（检查 KUBECONFIG / K8S_CONTEXT / 网络）"
+    _K8TB_REACHABLE=0
     return "$SK_PRECOND"
   fi
+  _K8TB_REACHABLE=1
   return 0
 }
 
