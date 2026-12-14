@@ -16,9 +16,27 @@
 
 # ---------- 入口 ----------
 
+# _k8tb_on_int —— SIGINT（Ctrl-C）处理（issue#15）
+# bash 3.2 的 read 在带 trap 时会被重启（信号后继续阻塞），提示符处「取消后继续」
+# 做不到——静默吞掉反而像卡死。因此：
+#   - 提示符等待中输入：立即回显 + 干净退出（rc=130，不再无声掉回 shell）；
+#   - 命令执行期间（_K8TB_IN_CMD=1）：只中止当前命令、回菜单。
+_k8tb_on_int() {
+  if [ "${_K8TB_IN_CMD:-0}" = "1" ]; then
+    printf '\n'
+    log_warn "已取消当前命令（Ctrl-C）"
+    _K8TB_INT=1
+    return 0
+  fi
+  printf '\n'
+  log_warn "已取消（Ctrl-C），退出"
+  exit 130
+}
+
 # k8tb_interactive —— 启动交互模式
 # @exitcode 0 用户退出
 # @exitcode 3 非交互环境（stdin 不是终端）
+# @exitcode 130 用户按下 Ctrl-C（明确的取消退出，带提示）
 # @stability stable
 k8tb_interactive() {
   if [ ! -t 0 ]; then
@@ -27,6 +45,10 @@ k8tb_interactive() {
   fi
 
   app_conf_load || true
+
+  _K8TB_IN_CMD=0
+  _K8TB_INT=0
+  trap '_k8tb_on_int' INT
 
   local __choice="" __rc=0
   while :; do
@@ -38,10 +60,12 @@ k8tb_interactive() {
     ask_choice __choice "请选择" "$(_k8tb_main_choices)" "q" "" || __rc=$?
     if [ "$__rc" -ne 0 ]; then
       printf '\n'
+      trap - INT
       return "$__rc"
     fi
     case "$__choice" in
       q | Q)
+        trap - INT
         log_info "再见"
         return 0
         ;;
@@ -132,7 +156,7 @@ _k8tb_menu_main() {
     [ -z "$__g" ] && continue
     if k8tb_group_has "$__g"; then
       __n=$((__n + 1))
-      printf '  %s) %-12s %s 条\n' "$__n" "$__g" "$(k8tb_cmd_list "$__g" | k8s_count_lines)"
+      printf '  %s) %-12s %s 个\n' "$__n" "$__g" "$(k8tb_cmd_list "$__g" | k8s_count_lines)"
     fi
   done < <(k8tb_group_list)
   printf '  %s\n' "c) 直接输入命令行"
@@ -244,7 +268,10 @@ _k8tb_run_interactive() {
   esac
 
   local __drc=0
+  # 命令执行期间收到 Ctrl-C：handler 只置标志、不退出（issue#15）
+  _K8TB_IN_CMD=1
   _k8tb_dispatch "$__name" $__args || __drc=$?
+  _K8TB_IN_CMD=0
   if [ "$__drc" -eq 0 ]; then
     log_ok "$__name 完成"
   else
@@ -271,7 +298,9 @@ _k8tb_prompt_run_line() {
     return "$SK_USAGE"
   fi
   local __drc=0
+  _K8TB_IN_CMD=1
   _k8tb_dispatch "$__name" "$@" || __drc=$?
+  _K8TB_IN_CMD=0
   return "$__drc"
 }
 
