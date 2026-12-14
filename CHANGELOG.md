@@ -2,6 +2,30 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.4] - 2026-12-14
+
+### Added
+- **备份恢复链路补全**：`restore full`、`restore preflight`、`deploy from-backup`
+  ——恢复前可预检、可从备份直接拉起部署。
+- **长输出分页**：`llms` 与 `cheat` 在终端下走 `PAGER`（默认 `less -R`）；
+  `NO_PAGER=1` 关闭，管道/重定向自动直通（`app_pager`）。
+- **`health all` 分级进度**：7 项检查逐项打 `[n/7] <项名>`（stderr），长巡检不再像卡住。
+- **文档一致性 CI 守卫**：站点版本徽章 == `VERSION`、llms 命令数 == `--help` 实际数。
+
+### Fixed
+- **`backup verify` 的 SHA256SUMS 改相对路径**：备份目录拷走后仍校验拷贝本身，
+  不再指向原位置文件（原处被改/被删时误报）。
+- **`llms` 补进交互菜单注册表**：此前只进 `--help`，菜单数量少 1、分组没有入口（#13）。
+- **黑洞 kubeconfig 下命令慢性挂死**：`k8s_kubectl` 默认注入
+  `--request-timeout=10s`（`K8S_CMD_TIMEOUT` 可覆盖），可达性探测做进程内缓存（#14）。
+- **菜单 Ctrl-C**：提示符处 ^C 回显「已取消」并按 130 退出；命令执行中 ^C 只中止
+  当前命令回菜单（Bash 3.2 `read`+trap 会重启读循环，无法停留提示符）（#15）。
+
+### Changed
+- 菜单分组计数文案「N 条」→「N 个」。
+- `vendor/shellkit` 升级（`lock_pid`、`ver_cmp` 换行、`conf_set` 可写检查）。
+- 文档补 imgtoolbox 互链。
+
 ## [0.1.3] - 2026-12-14
 
 ### Changed
