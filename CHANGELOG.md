@@ -2,6 +2,17 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.3] - 2026-12-14
+
+### Changed
+- **终端视觉重做（去 AI 味）**：绿单色、去渐变/emoji/编号眉题、紧凑排版，首页与文档同步换装。
+- README 与站点补同族三件套互链（K8sToolbox / LinuxToolbox / vmToolbox）。
+
+### Fixed
+- **Pages 内链检查改按页面实际引用推导**：硬编码锚点清单会随改版漂移——`features`
+  锚点随重做下线后清单没同步，main 被假红。现在以 `href="#..."` 为准逐个校验：
+  删引用不误报、留坏引用必报。
+
 ## [0.1.2] - 2026-12-13
 
 ### Fixed

@@ -42,8 +42,12 @@ jobs:
       - name: Check internal links
         run: |
           set -euo pipefail
-          # 站内锚点必须存在
-          for anchor in features quickstart commands extend arch; do
+          # 站内锚点必须存在：以页面自己引用的 href="#..." 为准。
+          # 不要硬编码清单——「去 AI 味」重做把 features 锚点连同引用一起下线后，
+          # 清单没同步 ⇒ main 假红（2026-12-13）。按引用推导：改版删引用不会误报，
+          # 留了坏引用一定报。
+          { grep -oE 'href="#[^"]+"' docs/index.html || true; } | sed 's/href="#//;s/"//' | sort -u | while read -r anchor; do
+            [ -n "$anchor" ] || continue
             grep -q "id=\"$anchor\"" docs/index.html || { echo "missing anchor #$anchor"; exit 1; }
             echo "anchor #$anchor OK"
           done
