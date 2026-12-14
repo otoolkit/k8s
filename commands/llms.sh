@@ -15,4 +15,8 @@ cmd_llms() {
   return 0
 }
 
-cli_cmd llms "打印 AI 参考文档（同 docs/llms.txt）" "llms"
+# 必须走 k8tb_cmd 而不是裸 cli_cmd（issue#13）：裸 cli_cmd 只进 CLI 清单，
+# 不进 K8TB_REG_* 菜单注册表 ⇒ banner/菜单少数 1、分组没有入口、
+# c) 直接输入 llms 派发 rc=3。k8tb_cmd 内部会再调 cli_cmd，CLI 行为不变。
+k8tb_cmd llms "打印 AI 参考文档（同 docs/llms.txt）" "llms" \
+  --group "收集与工具" --risk low

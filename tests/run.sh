@@ -27,6 +27,12 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/shellkit-tests.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 export TEST_TMP_ROOT="$TMP"
 
+# 隔离宿主 kubeconfig：测试全部是离线断言，不需要真集群；而宿主机里一个
+# 打不通的 context（隧道黑洞等）会让每个 kubectl 探测等 TCP 超时——2026-12-14
+# 在 prod-home-tunnel 上实测把 8 个测试文件从 ~20s 拖到 3min+。需要真集群的
+# 用例请显式覆盖 KUBECONFIG。
+export KUBECONFIG="$TMP/no-such-kubeconfig"
+
 WORK="$TMP/work"
 mkdir -p "$WORK"
 

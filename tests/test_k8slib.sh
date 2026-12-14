@@ -7,6 +7,10 @@ set -u
 . "$TEST_ROOT/vendor/shellkit/lib/bootstrap.sh"
 . "$TEST_ROOT/lib/k8s.sh"
 
+# 本文件按用例自己管理 KUBECONFIG（“显式 KUBECONFIG 优先/无文件不发现”两类断言），
+# 清掉 runner 的全局隔离值，避免互相打架。
+unset KUBECONFIG
+
 # CASE: k8s_is_number
 assert_true k8s_is_number 0
 assert_true k8s_is_number 42
