@@ -8,7 +8,7 @@ cmd_version() {
   cli_opt __json --json -j
   cli_opts "$@" || return $?
 
-  __lib=$(tr -d '[:space:]' <"$APP_ROOT/vendor/shellkit/VERSION" 2>/dev/null || echo "none")
+  __lib=$(tr -d '[:space:]' <"${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}/VERSION" 2>/dev/null || echo "none")
   __tpl=$(sed -n 's/^template_version=//p' "$APP_ROOT/.shellkit-manifest" 2>/dev/null | tr -d '[:space:]')
   __ver=$(tr -d '[:space:]' <"$APP_ROOT/VERSION" 2>/dev/null || echo "dev")
 

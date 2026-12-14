@@ -45,16 +45,11 @@ export K8TB_HOME
 K8TB_API_VERSION=1
 export K8TB_API_VERSION
 
-# ---- 依赖：shellkit 库（优先工程自带副本）----
-if [ -r "$K8TB_ROOT/vendor/shellkit/lib/bootstrap.sh" ]; then
-  # shellcheck disable=SC1091
-  . "$K8TB_ROOT/vendor/shellkit/lib/bootstrap.sh"
-elif [ -r "$K8TB_HOME/vendor/shellkit/lib/bootstrap.sh" ]; then
-  # shellcheck disable=SC1091
-  . "$K8TB_HOME/vendor/shellkit/lib/bootstrap.sh"
-else
-  printf '[ERROR] K8sToolbox: 找不到 vendor/shellkit（%s）\n' "$K8TB_ROOT" >&2
-  printf '        嵌入到别的工程时请连 vendor/ 一起拷，或先执行 k8stoolbox embed\n' >&2
+# ---- 依赖：shellkit（查找链：$SHELLKIT_DIR → ../shellkit → vendor → 系统）----
+# shellcheck disable=SC1091
+. "$K8TB_ROOT/lib/find_shellkit.sh"
+# shellcheck disable=SC1091
+if ! load_shellkit "$K8TB_ROOT"; then
   return 3 2>/dev/null || exit 3
 fi
 

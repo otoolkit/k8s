@@ -39,8 +39,8 @@ cmd_doctor() {
   done
 
   # 工程自带库
-  if [ -r "$APP_ROOT/vendor/shellkit/lib/bootstrap.sh" ]; then
-    printf '[ OK ] vendor/shellkit: %s\n' "$(tr -d '[:space:]' <"$APP_ROOT/vendor/shellkit/VERSION" 2>/dev/null || echo '?')"
+  if [ -r "${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}/lib/bootstrap.sh" ]; then
+    printf '[ OK ] shellkit: %s (%s)\n' "$(tr -d '[:space:]' <"${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}/VERSION" 2>/dev/null || echo '?')" "${SHELLKIT_ROOT:-$APP_ROOT/vendor/shellkit}"
     __ok=$((__ok + 1))
   else
     printf '[FAIL] vendor/shellkit 缺失（离线不可用）\n'

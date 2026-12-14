@@ -8,7 +8,7 @@
 #     k8s_need_kubectl || exit $?
 #     k8s_kubectl get nodes
 #
-# 拷过去的东西：lib/（bootstrap + k8s + registry）+ vendor/shellkit + VERSION + API.md。
+# 拷过去的东西：lib/（bootstrap + find_shellkit + k8s + registry）+ vendor/shellkit + VERSION + API.md。
 # 不拷 commands/、tests/、ext/ —— 那是「应用」层，对方自己长。
 
 cmd_embed() {
@@ -60,7 +60,7 @@ embed_to() {
 
   # 1. 基础层源码
   fs_ensure_dir "$__target/lib" 755 || return "$SK_ERR"
-  for __f in bootstrap.sh k8s.sh registry.sh; do
+  for __f in bootstrap.sh find_shellkit.sh k8s.sh registry.sh; do
     __src="$K8TB_HOME/lib/$__f"
     if [ ! -f "$__src" ]; then
       log_error "缺源文件: $__src"
