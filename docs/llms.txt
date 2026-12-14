@@ -69,7 +69,7 @@
 
 ```
 $ k8stoolbox version
-k8stoolbox 0.1.0            # 读工程 VERSION 文件
+k8stoolbox 0.1.5            # 读工程 VERSION 文件
 
 $ k8stoolbox health all >/dev/null; echo $?
 1                           # 有 FAIL 项（0=可接受，可有 WARN）

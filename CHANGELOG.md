@@ -2,6 +2,20 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.5] - 2026-12-14
+
+### Added
+- **shellkit 发现链**：多个工具箱组装进一个新工程时只留一份库。
+  bootstrap 按 `$SHELLKIT_DIR` → `../shellkit` → `vendor/shellkit` →
+  `~/.local/share/shellkit` → `/usr/local/share/shellkit` 先命中先用；
+  独立发布没有同级目录时仍用自带 vendor，离线克隆即用不变。
+  新增 `lib/find_shellkit.sh`，出参 `SHELLKIT_ROOT` / `SHELLKIT_LIB`。
+- `doctor` / `version` 报**实际用的那份** shellkit（带路径），不再写死 vendor。
+
+### Fixed
+- **`embed` 漏拷 `find_shellkit.sh`**：嵌出的库直接挂（缺文件）。
+- `version` 的 vendor 兜底路径写成 `/vendor/shellkit`（少了 `APP_ROOT`）。
+
 ## [0.1.4] - 2026-12-14
 
 ### Added
