@@ -30,6 +30,31 @@ app_conf_load() {
   conf_init "$APP_CONF" || return $?
 }
 
+# app_pager —— 长输出分页：仅 stdout 是终端时生效
+# 覆盖：PAGER（默认 less，自动加 -R）；关闭：NO_PAGER=1（或脚本/管道场景自动绕过）
+# 测试钩子：APP_PAGER_FORCE_TTY=1 视为终端 —— CI 里没有 pty 也能确定性地
+# 验证分页路径（GitHub runner 的 pty 行为跨平台不一致，pty 断言会飘）。
+app_pager() {
+  local __pager="${PAGER:-less}" __pc="" __tty=0
+  if [ -t 1 ] || [ "${APP_PAGER_FORCE_TTY:-0}" = "1" ]; then
+    __tty=1
+  fi
+  if [ "$__tty" -eq 1 ] && [ -z "${NO_PAGER:-}" ]; then
+    case " $__pager " in
+      *" -"*) : ;; # PAGER 自带参数，原样使用
+      *) __pager="$__pager -R" ;;
+    esac
+    __pc=${__pager%% *}
+    if command -v "$__pc" >/dev/null 2>&1; then
+      # shellcheck disable=SC2086
+      $__pager
+      return 0
+    fi
+    log_debug "pager 不可用: ${__pc}（直通输出）"
+  fi
+  cat
+}
+
 # app_help_cmd NAME —— 子命令级帮助兜底（有 help_<cmd> 时入口会优先用它）：
 # 打印注册表里的用法行 + 描述 + 退出码约定。扩展命令没有 help_<cmd> 也够用。
 app_help_cmd() {

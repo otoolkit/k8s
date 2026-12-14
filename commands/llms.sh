@@ -11,7 +11,8 @@ cmd_llms() {
     log_error "llms.txt 不存在: $__f"
     return "$SK_PRECOND"
   fi
-  cat "$__f"
+  # 长文档分页（仅终端生效；脚本/管道直通，见 app_pager）
+  cat "$__f" | app_pager
   return 0
 }
 

@@ -17,28 +17,31 @@ cmd_cheat() {
       ;;
   esac
 
-  case "$__topic" in
-    all)
-      cheat_backup
-      cheat_upgrade
-      cheat_deploy
-      cheat_health
-      cheat_diag
-      cheat_logs
-      cheat_clean
-      cheat_kubectl
-      cheat_etcd
-      ;;
-    backup) cheat_backup ;;
-    upgrade) cheat_upgrade ;;
-    deploy) cheat_deploy ;;
-    health) cheat_health ;;
-    diag) cheat_diag ;;
-    logs) cheat_logs ;;
-    clean) cheat_clean ;;
-    kubectl) cheat_kubectl ;;
-    etcd) cheat_etcd ;;
-  esac
+  # 长输出分页（仅终端生效；脚本/管道直通，见 lib/app.sh 的 app_pager）
+  {
+    case "$__topic" in
+      all)
+        cheat_backup
+        cheat_upgrade
+        cheat_deploy
+        cheat_health
+        cheat_diag
+        cheat_logs
+        cheat_clean
+        cheat_kubectl
+        cheat_etcd
+        ;;
+      backup) cheat_backup ;;
+      upgrade) cheat_upgrade ;;
+      deploy) cheat_deploy ;;
+      health) cheat_health ;;
+      diag) cheat_diag ;;
+      logs) cheat_logs ;;
+      clean) cheat_clean ;;
+      kubectl) cheat_kubectl ;;
+      etcd) cheat_etcd ;;
+    esac
+  } | app_pager
   return 0
 }
 
