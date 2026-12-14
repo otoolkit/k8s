@@ -254,24 +254,26 @@ backup_do_config() {
 }
 
 # backup_write_manifest DIR ACTION —— 写清单与校验和
+# SHA256SUMS 用相对路径（basename），备份拷走/移动后 verify 校验的是拷贝本身
 backup_write_manifest() {
-  local __dir=${1:-} __action=${2:-} __f="" __sum="" __n=0
+  local __dir=${1:-} __action=${2:-} __f="" __sum="" __n=0 __base=""
   __sum="$__dir/SHA256SUMS"
   : >"$__sum"
   for __f in "$__dir"/*; do
     [ -f "$__f" ] || continue
-    case "$(basename "$__f")" in
+    __base=$(basename "$__f")
+    case "$__base" in
       SHA256SUMS | MANIFEST.txt) continue ;;
     esac
-    # Linux 用 sha256sum（GNU coreutils），macOS 用 shasum -a 256
+    # 在备份目录内计算，输出相对路径（issue #12）
     if os_has_cmd sha256sum; then
-      if ! sha256sum "$__f" >>"$__sum"; then
-        log_warn "写校验和失败: $__f"
+      if ! (cd "$__dir" && sha256sum "$__base") >>"$__sum"; then
+        log_warn "写校验和失败: $__base"
       fi
       __n=$((__n + 1))
     elif os_has_cmd shasum; then
-      if ! shasum -a 256 "$__f" >>"$__sum"; then
-        log_warn "写校验和失败: $__f"
+      if ! (cd "$__dir" && shasum -a 256 "$__base") >>"$__sum"; then
+        log_warn "写校验和失败: $__base"
       fi
       __n=$((__n + 1))
     else
