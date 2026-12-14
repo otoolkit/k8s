@@ -8,82 +8,111 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⌨️</text></svg>">
 <style>
   :root {
-    --bg: #0c0e12; --bg2: #11141a; --bg3: #171b22;
-    --fg: #d8dee9; --fg2: #8b949e; --fg3: #6e7681;
-    --green: #3fb950; --green-dim: #2ea043;
-    --red: #f85149; --amber: #d29922; --blue: #58a6ff;
-    --border: #21262d; --border2: #30363d;
-    --mono: "SF Mono", Menlo, Monaco, "Cascadia Code", monospace;
+    --bg: #f6f4ee;
+    --bg2: #efece3;
+    --panel: #fffdf8;
+    --fg: #211f1a;
+    --fg2: #5d574c;
+    --fg3: #8b8375;
+    --accent: #9a5b00;
+    --green: #2e7d44;
+    --red: #b3362a;
+    --warn: #a36200;
+    --border: #ded7c8;
+    --border2: #c6bda9;
+    --code: #1d1b16;
+    --code-fg: #e9e4d7;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Monaco, "Cascadia Code", monospace;
+    --radius: 6px;
   }
   * { margin:0; padding:0; box-sizing:border-box; }
   html { scroll-behavior:smooth; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
-    background: var(--bg); color: var(--fg); line-height:1.65;
+    background: var(--bg); color: var(--fg); line-height:1.7;
     -webkit-font-smoothing:antialiased;
   }
-  a { color: var(--green); text-decoration:none; }
-  a:hover { color: #56d364; }
+  a { color: var(--accent); text-decoration:none; }
+  a:hover { text-decoration: underline; }
   code, pre, .mono { font-family: var(--mono); }
-  .container { max-width:1060px; margin:0 auto; padding:0 24px; }
+  .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
 
   /* ── Nav ── */
   nav {
     position:sticky; top:0; z-index:100;
-    background:rgba(12,14,18,.92); backdrop-filter:blur(12px);
+    background:rgba(246,244,238,.92); backdrop-filter:blur(12px);
     border-bottom:1px solid var(--border);
   }
   .nav-inner {
-    max-width:1060px; margin:0 auto; padding:12px 24px;
+    max-width:1040px; margin:0 auto; padding:12px 24px;
     display:flex; align-items:center; justify-content:space-between;
   }
-  .logo { font-family:var(--mono); font-weight:700; font-size:15px; color:var(--fg); display:flex; align-items:center; gap:8px; }
-  .logo-dot { width:8px; height:8px; border-radius:50%; background:var(--green); }
-  .nav-links { display:flex; gap:22px; font-size:13.5px; }
+  .logo {
+    font-family:var(--mono); font-weight:700; font-size:15px;
+    color:var(--fg); display:flex; align-items:center; gap:8px;
+    letter-spacing:-.01em;
+  }
+  .logo .dot { width:9px; height:9px; background:var(--accent); }
+  .nav-links { display:flex; gap:20px; font-size:13.5px; }
   .nav-links a { color:var(--fg2); }
-  .nav-links a:hover { color:var(--fg); }
+  .nav-links a:hover { color:var(--fg); text-decoration:none; }
   .btn {
     display:inline-flex; align-items:center; gap:6px;
-    padding:8px 18px; border-radius:6px; font-size:13.5px; font-weight:600;
-    border:1px solid var(--border2); background:var(--bg3); color:var(--fg);
+    padding:7px 16px; border-radius:var(--radius); font-size:13px; font-weight:600;
+    border:1px solid var(--border2); background:var(--panel); color:var(--fg);
     transition:all .15s;
   }
-  .btn:hover { background:#1c2128; }
-  .btn-primary { background:var(--green-dim); border-color:var(--green); color:#fff; }
-  .btn-primary:hover { background:var(--green); }
+  .btn:hover { border-color:var(--fg2); background:var(--panel); text-decoration:none; }
+  .btn-primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn-primary:hover { background:#7d4800; border-color:#7d4800; }
 
   /* ── Hero ── */
-  .hero { padding:72px 0 48px; }
+  .hero { padding:64px 0 40px; }
+  .eyebrow {
+    font-family:var(--mono); font-size:11.5px; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--fg3); margin-bottom:18px;
+  }
   .hero h1 {
     font-family:var(--mono); font-size:clamp(32px,5vw,48px);
     font-weight:800; letter-spacing:-.03em; line-height:1.15;
     margin-bottom:16px;
   }
-  .hero h1 .g { color:var(--green); }
-  .hero p { font-size:16.5px; color:var(--fg2); max-width:560px; margin-bottom:28px; }
-  .hero-actions { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:36px; }
+  .hero h1 .g { color:var(--accent); }
+  .hero p { font-size:16px; color:var(--fg2); max-width:540px; margin-bottom:28px; }
+  .hero-actions { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:28px; }
+  .badges {
+    display:flex; gap:18px; flex-wrap:wrap; margin-bottom:28px;
+    font-family:var(--mono); font-size:12.5px; color:var(--fg3);
+  }
+  .badges b { color:var(--fg); font-weight:600; }
+  .stats {
+    display:flex; gap:28px; flex-wrap:wrap; margin-bottom:48px; font-family:var(--mono);
+  }
+  .stat { display:flex; align-items:baseline; gap:8px; }
+  .stat b { font-size:22px; font-weight:700; color:var(--fg); }
+  .stat span { font-size:12px; color:var(--fg3); letter-spacing:.06em; }
 
   /* ── Terminal ── */
   .term {
-    background:#0a0c10; border:1px solid var(--border2); border-radius:10px;
+    background:var(--code); border:1px solid var(--border2); border-radius:var(--radius);
     overflow:hidden; margin-bottom:48px;
   }
   .term-bar {
     display:flex; align-items:center; gap:7px; padding:10px 16px;
-    background:#161b22; border-bottom:1px solid var(--border);
+    background:#282520; border-bottom:1px solid #3a3630;
   }
   .term-bar i { width:10px; height:10px; border-radius:50%; }
   .term-bar i:nth-child(1){background:#ff5f57;} .term-bar i:nth-child(2){background:#febc2e;} .term-bar i:nth-child(3){background:#28c840;}
-  .term-bar span { margin-left:8px; font-family:var(--mono); font-size:12px; color:var(--fg3); }
+  .term-bar span { margin-left:8px; font-family:var(--mono); font-size:12px; color:#948b7a; }
   .term-body {
     padding:20px 24px; font-family:var(--mono); font-size:13px;
-    line-height:1.75; color:#c9d1d9; overflow-x:auto;
+    line-height:1.75; color:var(--code-fg); overflow-x:auto;
   }
-  .term-body .c { color:#6e7681; }
-  .term-body .g { color:var(--green); }
-  .term-body .b { color:var(--blue); }
-  .term-body .r { color:var(--red); }
-  .term-body .y { color:var(--amber); }
+  .c { color:#948b7a; }
+  .g { color:#7fc98d; }
+  .b { color:#8ab4e8; }
+  .y { color:#e0b563; }
+  .r { color:#e58a7f; }
 
   /* ── Sections ── */
   section { padding:56px 0; }
@@ -93,82 +122,110 @@
   }
   .sec-sub { color:var(--fg2); font-size:15px; margin-bottom:36px; max-width:560px; }
 
-  /* ── Demo grid ── */
-  .demo-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-  .demo-grid .shot { margin:0; }
+  /* ── Demo tabs ── */
+  .demo-tabs {
+    display:flex; gap:8px; margin-bottom:24px; flex-wrap:wrap;
+    font-family:var(--mono); font-size:13px;
+  }
+  .demo-tab {
+    padding:8px 16px; border-radius:var(--radius);
+    border:1px solid var(--border2); background:var(--panel);
+    color:var(--fg2); cursor:pointer; transition:all .15s;
+  }
+  .demo-tab:hover, .demo-tab.active {
+    background:var(--fg); color:var(--bg); border-color:var(--fg);
+  }
+  .demo-panel { display:none; }
+  .demo-panel.active { display:block; }
+
+  /* ── Shots ── */
   .shot {
-    border-radius:8px; overflow:hidden;
+    border-radius:var(--radius); overflow:hidden;
     border:1px solid var(--border2);
-    box-shadow:0 4px 24px rgba(0,0,0,.4);
     transition:transform .2s;
   }
   .shot:hover { transform:translateY(-2px); }
   .shot img { display:block; width:100%; height:auto; }
-  .shot-cap { text-align:center; font-size:12.5px; color:var(--fg3); margin-top:10px; }
+  .shot-cap {
+    text-align:left; font-size:12.5px; color:var(--fg3);
+    margin-top:12px; font-family:var(--mono);
+  }
+  .demo-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
 
   /* ── Steps ── */
   .steps { max-width:640px; }
   .step { display:flex; gap:16px; margin-bottom:28px; }
   .step-num {
     width:28px; height:28px; border-radius:50%; flex-shrink:0;
-    background:var(--green-dim); color:#000; font-weight:800; font-size:13px;
+    background:var(--accent); color:#fff; font-weight:700; font-size:13px;
     display:flex; align-items:center; justify-content:center;
   }
   .step-body { flex:1; }
   .step-body h4 { font-size:15px; font-weight:700; margin-bottom:4px; }
   .step-body p { font-size:14px; color:var(--fg2); margin-bottom:10px; }
   pre {
-    background:#0a0c10; border:1px solid var(--border);
-    border-radius:8px; padding:16px 20px; overflow-x:auto;
-    font-size:13px; line-height:1.7; color:#c9d1d9;
+    background:var(--code); border:1px solid var(--border2);
+    border-radius:var(--radius); padding:16px 20px; overflow-x:auto;
+    font-size:13px; line-height:1.7; color:var(--code-fg);
   }
   pre code { background:none; padding:0; color:inherit; font-size:inherit; }
-  code { background:var(--bg3); padding:2px 6px; border-radius:4px; font-size:.88em; color:#7ee787; }
+  code { background:var(--bg2); padding:2px 6px; border-radius:4px; font-size:.88em; color:var(--green); }
 
   /* ── Command table ── */
   .cmd-table {
     width:100%; border-collapse:collapse; font-size:13.5px;
-    border:1px solid var(--border); border-radius:8px; overflow:hidden;
+    border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;
   }
   .cmd-table th {
-    text-align:left; padding:10px 14px; background:var(--bg3);
+    text-align:left; padding:10px 14px; background:var(--bg2);
     color:var(--fg2); font-weight:600; font-size:12px;
     text-transform:uppercase; letter-spacing:.04em;
     border-bottom:1px solid var(--border);
   }
   .cmd-table td { padding:10px 14px; border-bottom:1px solid var(--border); }
   .cmd-table tbody tr:last-child td { border-bottom:none; }
-  .cmd-table tbody tr:hover { background:rgba(255,255,255,.02); }
+  .cmd-table tbody tr:hover { background:var(--bg2); }
   .tag {
     display:inline-block; font-size:11px; padding:2px 8px;
     border-radius:4px; font-weight:600;
   }
-  .tag-low { background:rgba(63,185,80,.12); color:var(--green); }
-  .tag-mid { background:rgba(210,153,34,.12); color:var(--amber); }
-  .tag-high { background:rgba(248,81,73,.12); color:var(--red); }
+  .tag-low { background:rgba(46,125,68,.1); color:var(--green); }
+  .tag-mid { background:rgba(163,98,0,.1); color:var(--warn); }
+  .tag-high { background:rgba(179,54,42,.1); color:var(--red); }
+
+  /* ── Feature cards ── */
+  .feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .feat-card {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:var(--radius); padding:20px;
+  }
+  .feat-card h4 {
+    font-family:var(--mono); font-size:13px; font-weight:700;
+    color:var(--accent); margin-bottom:8px;
+  }
+  .feat-card p { font-size:13.5px; color:var(--fg2); line-height:1.65; }
 
   /* ── Arch ── */
   .arch {
-    background:#0a0c10; border:1px solid var(--border);
-    border-radius:8px; padding:24px;
+    background:var(--code); border:1px solid var(--border2);
+    border-radius:var(--radius); padding:24px;
     font-family:var(--mono); font-size:13px; line-height:2;
-    color:var(--fg2); overflow-x:auto;
+    color:#948b7a; overflow-x:auto;
   }
-  .arch .l { color:var(--green); font-weight:600; }
-  .arch .n { color:var(--fg3); }
+  .arch .l { color:#7fc98d; font-weight:600; }
 
   /* ── Family ── */
   .fam-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
   .fam-card {
-    display:block; padding:20px 22px; border-radius:10px;
-    border:1px solid var(--border); background:var(--bg2);
+    display:block; padding:20px 22px; border-radius:var(--radius);
+    border:1px solid var(--border); background:var(--panel);
     color:var(--fg); text-decoration:none; transition:all .15s;
   }
-  .fam-card:hover { border-color:var(--green); transform:translateY(-2px); text-decoration:none; }
+  .fam-card:hover { border-color:var(--accent); transform:translateY(-2px); text-decoration:none; }
   .fam-card .name { font-family:var(--mono); font-weight:700; font-size:15px; margin-bottom:6px; }
   .fam-card .desc { font-size:13px; color:var(--fg2); line-height:1.5; }
-  .fam-card.now { border-color:var(--green); background:rgba(63,185,80,.06); }
-  .fam-card.now .name { color:var(--green); }
+  .fam-card.now { border-color:var(--accent); background:rgba(154,91,0,.06); }
+  .fam-card.now .name { color:var(--accent); }
 
   /* ── Footer ── */
   footer {
@@ -176,7 +233,10 @@
     font-size:13px; color:var(--fg3);
   }
   .footer-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-bottom:24px; }
-  .foot-label { color:var(--fg); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; margin-bottom:8px; }
+  .foot-label {
+    font-family:var(--mono); font-size:11px; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--fg3); margin-bottom:8px;
+  }
   .footer-grid p { margin-bottom:3px; }
   footer a { color:var(--fg2); }
   footer a:hover { color:var(--fg); }
@@ -184,22 +244,21 @@
   /* ── Back top ── */
   .back-top {
     position:fixed; bottom:24px; right:24px; z-index:99;
-    width:40px; height:40px; border-radius:8px;
-    background:var(--bg3); border:1px solid var(--border2);
+    width:40px; height:40px; border-radius:var(--radius);
+    background:var(--panel); border:1px solid var(--border2);
     color:var(--fg); font-size:16px; cursor:pointer;
     opacity:0; pointer-events:none; transition:all .2s;
     display:flex; align-items:center; justify-content:center;
   }
   .back-top.show { opacity:1; pointer-events:auto; }
-  .back-top:hover { background:#1c2128; }
+  .back-top:hover { border-color:var(--fg2); }
 
   @media(max-width:768px){
-    .demo-grid { grid-template-columns:1fr; }
-    .fam-grid { grid-template-columns:1fr; }
-    .footer-grid { grid-template-columns:1fr; gap:20px; }
+    .demo-grid, .feat-grid, .fam-grid, .footer-grid { grid-template-columns:1fr; }
     .nav-links { display:none; }
     .hero { padding:48px 0 32px; }
     section { padding:40px 0; }
+    .stats { gap:18px; }
   }
 </style>
 </head>
@@ -207,7 +266,7 @@
 
 <nav>
   <div class="nav-inner">
-    <div class="logo"><span class="logo-dot"></span>k8stoolbox</div>
+    <div class="logo"><span class="dot"></span>k8stoolbox</div>
     <div class="nav-links">
       <a href="#demos">演示</a>
       <a href="#quickstart">安装</a>
@@ -224,12 +283,26 @@
 
 <!-- Hero -->
 <div class="hero">
-  <h1><span class="g">k8stoolbox</span></h1>
+  <div class="eyebrow">offline kubernetes ops toolbox</div>
+  <h1><span class="g">K8sToolbox</span></h1>
   <p>离线 Kubernetes 运维工具箱。备份、升级、部署、巡检、排障、清理——一套 shell 覆盖日常操作。</p>
   <div class="hero-actions">
-    <a class="btn btn-primary" href="#quickstart">安装</a>
-    <a class="btn" href="https://github.com/yi-nology/k8stoolbox">GitHub</a>
-    <a class="btn" href="#extend">嵌入到你的工程</a>
+    <a class="btn btn-primary" href="#quickstart">快速开始</a>
+    <a class="btn" href="https://github.com/yi-nology/k8stoolbox">View on GitHub</a>
+    <a class="btn" href="#extend">嵌入到你的工程 →</a>
+  </div>
+  <div class="badges">
+    <b>v0.1.1</b>
+    <span>Bash <b>3.2+</b></span>
+    <span>零外网依赖</span>
+    <span>Apache-2.0</span>
+    <span>基于 <b>shellkit</b></span>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>21</b><span>子命令</span></div>
+    <div class="stat"><b>16</b><span>巡检项</span></div>
+    <div class="stat"><b>7</b><span>测试文件</span></div>
+    <div class="stat"><b>0</b><span>外部依赖</span></div>
   </div>
 
   <div class="term">
@@ -262,53 +335,57 @@
 
 <!-- Demos -->
 <section id="demos">
-  <h2 class="sec-title">实战演示</h2>
+  <div class="eyebrow">01 — live demos</div>
+  <h2 class="sec-title">看它跑起来</h2>
   <p class="sec-sub">全部截自真实集群操作。stdout 是数据，日志在 stderr——管道里永远干净。</p>
 
-  <div class="demo-grid">
-    <div>
-      <div class="shot"><img src="images/07-health-demo.png" alt="健康巡检" loading="lazy"></div>
-      <div class="shot-cap">巡检抓到 NotReady 节点、异常 Pod、Released PV</div>
-    </div>
-    <div>
-      <div class="shot"><img src="images/11-clean-demo.png" alt="清理演练" loading="lazy"></div>
-      <div class="shot-cap">清理默认演练——先看会删什么，再决定</div>
-    </div>
-    <div>
-      <div class="shot"><img src="images/10-diag-demo.png" alt="排障取材" loading="lazy"></div>
-      <div class="shot-cap">diag pod 一键取 describe + 日志</div>
-    </div>
-    <div>
-      <div class="shot"><img src="images/14-json-demo.png" alt="JSON 输出" loading="lazy"></div>
-      <div class="shot-cap">--json 出机器可读输出，stdout 只有数据</div>
-    </div>
-    <div>
-      <div class="shot"><img src="images/12-watch-demo.png" alt="持续监控" loading="lazy"></div>
-      <div class="shot-cap">watch 间隔巡检，状态变化即时告警</div>
-    </div>
-    <div>
-      <div class="shot"><img src="images/13-extend-demo.png" alt="扩展开发" loading="lazy"></div>
-      <div class="shot-cap">extend new 一行生成扩展骨架</div>
-    </div>
+  <div class="demo-tabs">
+    <div class="demo-tab active" data-tab="health">health 巡检</div>
+    <div class="demo-tab" data-tab="clean">clean 清理</div>
+    <div class="demo-tab" data-tab="json">--json 输出</div>
+    <div class="demo-tab" data-tab="watch">watch 监控</div>
+    <div class="demo-tab" data-tab="extend">extend 扩展</div>
+    <div class="demo-tab" data-tab="menu">交互菜单</div>
   </div>
 
-  <div style="margin-top:32px">
+  <div class="demo-panel active" data-panel="health">
+    <div class="shot"><img src="images/07-health-demo.png" alt="健康巡检" loading="lazy"></div>
+    <div class="shot-cap">health all — 巡检抓到 NotReady 节点、异常 Pod、Released PV</div>
+  </div>
+  <div class="demo-panel" data-panel="clean">
+    <div class="shot"><img src="images/11-clean-demo.png" alt="清理演练" loading="lazy"></div>
+    <div class="shot-cap">clean pods — 默认演练，先看会删什么再决定</div>
+  </div>
+  <div class="demo-panel" data-panel="json">
+    <div class="shot"><img src="images/14-json-demo.png" alt="JSON 输出" loading="lazy"></div>
+    <div class="shot-cap">--json — stdout 只有一行 JSON，可直接接 jq</div>
+  </div>
+  <div class="demo-panel" data-panel="watch">
+    <div class="shot"><img src="images/12-watch-demo.png" alt="持续监控" loading="lazy"></div>
+    <div class="shot-cap">watch — 间隔巡检，状态变化即时告警</div>
+  </div>
+  <div class="demo-panel" data-panel="extend">
+    <div class="shot"><img src="images/13-extend-demo.png" alt="扩展开发" loading="lazy"></div>
+    <div class="shot-cap">extend new — 一行生成扩展骨架</div>
+  </div>
+  <div class="demo-panel" data-panel="menu">
     <div class="shot"><img src="images/08-interactive-demo.png" alt="交互式菜单" loading="lazy"></div>
-    <div class="shot-cap">交互式菜单：选分组 → 看命令 → 收参数 → 风险确认</div>
+    <div class="shot-cap">交互式菜单 — 选分组 → 看命令 → 收参数 → 风险确认</div>
   </div>
 </section>
 
 <!-- Quick start -->
 <section id="quickstart">
-  <h2 class="sec-title">快速开始</h2>
-  <p class="sec-sub">三步上手。vendor/shellkit 随仓库带上，不需要先装 shellkit。</p>
+  <div class="eyebrow">02 — quick start</div>
+  <h2 class="sec-title">三步上手</h2>
+  <p class="sec-sub">在线一行安装，离线克隆即用。装完立刻 doctor 自证。</p>
 
   <div class="steps">
     <div class="step">
       <div class="step-num">1</div>
       <div class="step-body">
         <h4>安装</h4>
-        <p>在线一行装到 ~/.local，离线克隆即用。</p>
+        <p>在线拉 Release、SHA256 校验后装到 ~/.local，无需 root；机房离线用克隆。</p>
         <pre><code>curl -fsSL https://raw.githubusercontent.com/yi-nology/k8stoolbox/main/install.sh | bash
 
 <span class="c"># 离线：克隆后本地装</span>
@@ -340,8 +417,9 @@ k8stoolbox cheat           <span class="c"># 速查卡</span></code></pre>
 
 <!-- Commands -->
 <section id="commands">
-  <h2 class="sec-title">命令一览</h2>
-  <p class="sec-sub">21 个子命令，按运维场景分组。风险等级驱动交互确认策略——high 默认拒绝，clean 默认演练。</p>
+  <div class="eyebrow">03 — commands</div>
+  <h2 class="sec-title">21 条命令，按场景分组</h2>
+  <p class="sec-sub">风险等级驱动交互确认策略——high 默认拒绝，clean 默认演练。</p>
 
   <table class="cmd-table">
     <thead>
@@ -399,14 +477,49 @@ k8stoolbox cheat           <span class="c"># 速查卡</span></code></pre>
   </table>
 </section>
 
+<!-- Features -->
+<section id="features">
+  <div class="eyebrow">04 — features</div>
+  <h2 class="sec-title">为离线机房而生</h2>
+  <p class="sec-sub">不访问外网、不依赖框架、不猜你的环境——缺什么明说，查不到的项优雅 SKIP。</p>
+
+  <div class="feat-grid">
+    <div class="feat-card">
+      <h4>安全第一</h4>
+      <p>高危操作双重确认（输入命令名）；非交互环境拒绝执行；clean 默认演练，restore 默认拒绝。</p>
+    </div>
+    <div class="feat-card">
+      <h4>退出码是接口</h4>
+      <p>0 成功 / 1 有故障 / 2 用法错 / 3 前置不满足 / 5 校验失败。巡检 0=可接受、1=需处理，可直接进 cron。</p>
+    </div>
+    <div class="feat-card">
+      <h4>stdout 只给数据</h4>
+      <p>日志全部走 stderr。$(k8stoolbox health all --json) 拿到的是干净 JSON，可直接接 jq。</p>
+    </div>
+    <div class="feat-card">
+      <h4>彩色输出</h4>
+      <p>巡检结果 OK 绿 / WARN 黄 / FAIL 红 / SKIP 青。尊重 SHELLKIT_COLOR 与 NO_COLOR。</p>
+    </div>
+    <div class="feat-card">
+      <h4>YAML 校验</h4>
+      <p>deploy/backup 导出后自动校验 YAML 语法，非法文件直接拒绝（rc=5）。</p>
+    </div>
+    <div class="feat-card">
+      <h4>为 AI 而设计</h4>
+      <p>llms.txt 一个 URL 拿全地图；--json 机器可读；<cmd> --help 每命令都有示例。</p>
+    </div>
+  </div>
+</section>
+
 <!-- Extend -->
 <section id="extend">
-  <h2 class="sec-title">扩展与嵌入</h2>
+  <div class="eyebrow">05 — extend &amp; embed</div>
+  <h2 class="sec-title">给别人留钩子</h2>
   <p class="sec-sub">扩展与内置同权；嵌入只拷能力层，界面让对方自己长。</p>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start">
     <div>
-      <h3 style="font-size:17px;font-weight:700;margin-bottom:10px">写一个扩展</h3>
+      <h3 style="font-family:var(--mono);font-size:15px;font-weight:700;margin-bottom:10px">写一个扩展</h3>
       <p style="font-size:14px;color:var(--fg2);margin-bottom:14px">放一个 .sh 进扩展目录，自动加载。用 k8tb_cmd 注册，元数据驱动菜单与 doctor。</p>
       <pre><code><span class="c"># ~/.k8stoolbox/ext/mytool.sh</span>
 cmd_mytool() {
@@ -420,7 +533,7 @@ k8tb_cmd mytool "描述" "mytool [--who NAME]" \
       <p style="font-size:13px;color:var(--fg3);margin-top:10px">查找顺序：$K8TB_HOME/ext → $K8TB_EXT_DIR → ~/.k8stoolbox/ext</p>
     </div>
     <div>
-      <h3 style="font-size:17px;font-weight:700;margin-bottom:10px">嵌入到你的工程</h3>
+      <h3 style="font-family:var(--mono);font-size:15px;font-weight:700;margin-bottom:10px">嵌入到你的工程</h3>
       <p style="font-size:14px;color:var(--fg2);margin-bottom:14px">一行 source 用上全部基础能力（kubectl 包装、巡检记账、配置、原子写）。</p>
       <pre><code>k8stoolbox embed to /path/to/your-project
 
@@ -446,27 +559,29 @@ k8s_kubectl get nodes</code></pre>
 
 <!-- Architecture -->
 <section id="arch">
-  <h2 class="sec-title">架构与约定</h2>
-  <p class="sec-sub">四层，每层只认下一层的接口。k8s_* / k8tb_* 是公开 API，破坏性改动升 K8TB_API_VERSION。</p>
+  <div class="eyebrow">06 — architecture</div>
+  <h2 class="sec-title">四层，各认下一层的接口</h2>
+  <p class="sec-sub">k8s_* / k8tb_* 是公开 API，破坏性改动升 K8TB_API_VERSION。</p>
 
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
-    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px">
-      <h4 style="font-size:14px;font-weight:700;margin-bottom:8px">硬约定</h4>
-      <p style="font-size:13.5px;color:var(--fg2);line-height:1.7">stdout 只给数据，日志走 stderr；出参用 printf -v；写文件原子；Bash 3.2 兼容。违反会被 test_guards.sh 拦下。</p>
+  <div class="feat-grid">
+    <div class="feat-card">
+      <h4>硬约定（测试有守卫）</h4>
+      <p>stdout 只给数据，日志走 stderr；出参用 printf -v；写文件原子；Bash 3.2 兼容。违反会被 test_guards.sh 拦下。</p>
     </div>
-    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px">
-      <h4 style="font-size:14px;font-weight:700;margin-bottom:8px">退出码是接口</h4>
-      <p style="font-size:13.5px;color:var(--fg2);line-height:1.7">0 成功 / 1 有故障 / 2 用法错 / 3 前置不满足 / 5 校验失败。巡检 0=可接受、1=需处理，可直接进 cron。</p>
+    <div class="feat-card">
+      <h4>退出码是接口</h4>
+      <p>0 成功 / 1 有故障 / 2 用法错 / 3 前置不满足 / 5 校验失败。巡检 0=可接受、1=需处理，可直接进 cron。</p>
     </div>
-    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px">
-      <h4 style="font-size:14px;font-weight:700;margin-bottom:8px">离线优先</h4>
-      <p style="font-size:13.5px;color:var(--fg2);line-height:1.7">不访问外网。只用本机 kubectl / etcdctl / kubeadm / crictl。缺工具明确跳过并告警，不静默降级。</p>
+    <div class="feat-card">
+      <h4>离线优先</h4>
+      <p>不访问外网。只用本机 kubectl / etcdctl / kubeadm / crictl。缺工具明确跳过并告警，不静默降级。</p>
     </div>
   </div>
 </section>
 
 <!-- Family -->
 <section id="family">
+  <div class="eyebrow">07 — family</div>
   <h2 class="sec-title">同族产品</h2>
   <p class="sec-sub">同一套 shellkit 架构的离线运维三件套——集群、主机、虚拟机全覆盖。</p>
 
@@ -514,6 +629,17 @@ k8s_kubectl get nodes</code></pre>
 <button id="backTop" class="back-top" title="回到顶部">↑</button>
 
 <script>
+// Demo tabs
+document.querySelectorAll('.demo-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.demo-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.demo-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelector(`[data-panel="${tab.dataset.tab}"]`).classList.add('active');
+  });
+});
+
+// Back to top
 const btn = document.getElementById('backTop');
 window.addEventListener('scroll', () => btn.classList.toggle('show', window.scrollY > 400), { passive: true });
 btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
