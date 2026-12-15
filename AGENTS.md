@@ -35,6 +35,9 @@
 - shellkit 的落点统一走 `lib/find_shellkit.sh`（`load_shellkit`），不要在
   各处硬编码 `vendor/shellkit` 路径。同一进程里只允许 source 一次 shellkit ——
   二次加载会重置 `SK_CLI_NAMES` 等全局，冲掉先注册的子命令。
+- 组合复用：借同族其它 toolbox 的 API 用 `use_toolbox <NAME> [BASE]`（同在
+  `lib/find_shellkit.sh`），如 `use_toolbox linuxtoolbox "$PWD"` 拿到 `lin_*`。
+  只 source 目标的 `lib/bootstrap.sh`，它自带的 `vendor/shellkit` 不会被引用。
 
 ## 验证
 

@@ -103,8 +103,10 @@ TGT="$WORKDIR/consumer"
 rm -rf "$TGT" && mkdir -p "$TGT"
 "$ENTRY" embed to "$TGT" >/dev/null 2>&1
 assert_true test -f "$TGT/vendor/k8stoolbox/lib/bootstrap.sh"
-assert_true test -f "$TGT/vendor/k8stoolbox/vendor/shellkit/lib/bootstrap.sh"
+assert_true test -f "$TGT/vendor/shellkit/lib/bootstrap.sh"
 assert_true test -f "$TGT/vendor/k8stoolbox/API.md"
+# 老布局（target 自带 vendor/shellkit）不再产生
+assert_false test -d "$TGT/vendor/k8stoolbox/vendor"
 
 out=$(bash -c "set -euo pipefail
   . '$TGT/vendor/k8stoolbox/lib/bootstrap.sh'
@@ -118,6 +120,20 @@ assert_contains "$out" "size=2K" "embedded library functions work"
 assert_eq "3" "$?" "second embed refuses without --force"
 "$ENTRY" embed to "$TGT" --force >/dev/null 2>&1
 assert_eq "0" "$?" "embed --force overwrites"
+
+# CASE: 共享槽已有 shellkit 就跳过（嵌第二个 toolbox 的场景），--force 才刷新
+TGT2="$WORKDIR/consumer2"
+rm -rf "$TGT2" && mkdir -p "$TGT2/vendor/shellkit/lib"
+: >"$TGT2/vendor/shellkit/lib/bootstrap.sh"
+echo "MARKER=old" >"$TGT2/vendor/shellkit/MARKER"
+"$ENTRY" embed to "$TGT2" >/dev/null 2>&1
+assert_eq "0" "$?" "embed alongside existing shared slot succeeds"
+assert_true test -f "$TGT2/vendor/k8stoolbox/lib/bootstrap.sh"
+assert_true test -f "$TGT2/vendor/shellkit/MARKER"
+"$ENTRY" embed to "$TGT2" --force >/dev/null 2>&1
+assert_eq "0" "$?" "embed --force refreshes the shared slot"
+assert_false test -f "$TGT2/vendor/shellkit/MARKER"
+assert_true test -s "$TGT2/vendor/shellkit/lib/bootstrap.sh"
 
 # CASE: api 命令输出文档
 out=$("$ENTRY" api 2>/dev/null)

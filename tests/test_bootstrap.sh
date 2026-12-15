@@ -142,3 +142,147 @@ out=$(env -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION \
   ') || rc=$?
 assert_eq "0" "$rc" "double bootstrap keeps registry"
 assert_eq "BOOT=ok" "$out" "double bootstrap is safe"
+
+# ---- use_toolbox：组合复用（借别的 toolbox 的能力，不借它的 shellkit）----
+
+# CASE: use_toolbox —— 同级目录命中，API 可用且出参已设
+tb=$(tmpdir)
+mkdir -p "$tb/proj" "$tb/faketb/lib"
+cat >"$tb/faketb/lib/bootstrap.sh" <<'EOF'
+FAKE_API=1
+fake_hello() { printf '%s' hello; }
+EOF
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  SHELLKIT_DIR="$TEST_ROOT/vendor/shellkit" \
+  bash -c '
+    set -u
+    . "'"$FIND"'"
+    use_toolbox faketb "'"$tb"'/proj" || exit 3
+    [ "${FAKE_API:-}" = "1" ] || exit 4
+    declare -F fake_hello >/dev/null || exit 5
+    printf "ROOT=%s\n" "$TOOLBOX_ROOT"
+    printf "LOADED=%s\n" "$SK_TOOLBOX_LOADED"
+  ') || rc=$?
+assert_eq "0" "$rc" "use_toolbox sibling hit exit"
+assert_contains "$out" "/faketb" "TOOLBOX_ROOT is the borrowed toolbox"
+assert_contains "$out" "LOADED=faketb" "SK_TOOLBOX_LOADED records the name"
+
+# CASE: use_toolbox —— embed 布局 vendor/<NAME> 命中
+tb=$(tmpdir)
+mkdir -p "$tb/proj/vendor/faketb/lib"
+cat >"$tb/proj/vendor/faketb/lib/bootstrap.sh" <<'EOF'
+FAKE_API=1
+EOF
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  SHELLKIT_DIR="$TEST_ROOT/vendor/shellkit" \
+  bash -c '
+    set -u
+    . "'"$FIND"'"
+    use_toolbox faketb "'"$tb"'/proj" || exit 3
+    [ "${FAKE_API:-}" = "1" ] || exit 4
+    printf "ROOT=%s\n" "$TOOLBOX_ROOT"
+  ') || rc=$?
+assert_eq "0" "$rc" "use_toolbox vendor hit exit"
+assert_contains "$out" "/proj/vendor/faketb" "embed vendor layout hit"
+
+# CASE: use_toolbox —— 幂等：二次调用不再 source（加载计数不涨）
+tb=$(tmpdir)
+mkdir -p "$tb/proj" "$tb/faketb/lib"
+cat >"$tb/faketb/lib/bootstrap.sh" <<'EOF'
+FAKE_LOADS=$(( ${FAKE_LOADS:-0} + 1 ))
+EOF
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  SHELLKIT_DIR="$TEST_ROOT/vendor/shellkit" \
+  bash -c '
+    set -u
+    . "'"$FIND"'"
+    use_toolbox faketb "'"$tb"'/proj" || exit 3
+    use_toolbox faketb "'"$tb"'/proj" || exit 4
+    printf "LOADS=%s\n" "${FAKE_LOADS:-0}"
+    printf "ROOT=%s\n" "$TOOLBOX_ROOT"
+  ') || rc=$?
+assert_eq "0" "$rc" "use_toolbox idempotent exit"
+assert_contains "$out" "LOADS=1" "second use_toolbox does not re-source"
+assert_contains "$out" "/faketb" "TOOLBOX_ROOT still set on idempotent hit"
+
+# CASE: use_toolbox —— 找不到报 3 / 缺 lib/bootstrap.sh 报 2 / NAME 非法报 2
+tb=$(tmpdir)
+mkdir -p "$tb/proj" "$tb/emptytb"
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  HOME="$tb/nohome" \
+  bash -c '
+    set -u
+    mkdir -p "$HOME"
+    . "'"$FIND"'"
+    use_toolbox nosuchtb "'"$tb"'/proj" >/dev/null 2>&1
+  ') || rc=$?
+assert_eq "3" "$rc" "unknown toolbox exits 3"
+
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  HOME="$tb/nohome" \
+  bash -c '
+    set -u
+    . "'"$FIND"'"
+    use_toolbox emptytb "'"$tb"'/proj" >/dev/null 2>&1
+  ') || rc=$?
+assert_eq "2" "$rc" "toolbox without lib/bootstrap.sh exits 2"
+
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  SHELLKIT_DIR="$TEST_ROOT/vendor/shellkit" \
+  bash -c '
+    set -u
+    . "'"$FIND"'"
+    use_toolbox "" "'"$tb"'/proj" >/dev/null 2>&1
+  ') || rc=$?
+assert_eq "2" "$rc" "empty NAME exits 2"
+
+# CASE: use_toolbox —— 借能力不借库：目标自带的 vendor/shellkit 不被引用
+# 布局模拟组合复用：调用方走组装根共享 shellkit，借来的目标自带一份「毒丸」shellkit。
+tb=$(tmpdir)
+mkdir -p "$tb/proj" "$tb/vendor/shellkit/lib" \
+  "$tb/nohome/.local/share/faketb/lib" "$tb/nohome/.local/share/faketb/vendor/shellkit/lib"
+cp -R "$TEST_ROOT/vendor/shellkit/." "$tb/vendor/shellkit/"
+cp "$FIND" "$tb/nohome/.local/share/faketb/lib/find_shellkit.sh"
+cat >"$tb/nohome/.local/share/faketb/lib/bootstrap.sh" <<'EOF'
+FAKE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck disable=SC1091
+. "$FAKE_ROOT/lib/find_shellkit.sh"
+load_shellkit "$FAKE_ROOT" "$FAKE_ROOT" || return 3
+FAKE_API=1
+EOF
+cat >"$tb/nohome/.local/share/faketb/vendor/shellkit/lib/bootstrap.sh" <<'EOF'
+POISON_TOUCHED=1
+EOF
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  HOME="$tb/nohome" \
+  bash -c '
+    set -u
+    . "'"$FIND"'"
+    use_toolbox faketb "'"$tb"'/proj" || exit 3
+    [ "${FAKE_API:-}" = "1" ] || exit 4
+    [ -z "${POISON_TOUCHED:-}" ] || exit 5
+    printf "SHARED=%s\n" "$SHELLKIT_LOADED"
+  ') || rc=$?
+assert_eq "0" "$rc" "use_toolbox never touches target bundled shellkit"
+assert_contains "$out" "/vendor/shellkit" "caller-side shellkit is loaded"
+assert_not_contains "$out" "/faketb/vendor" "loaded shellkit is not the target's"
+
+# 对照：不预载 shellkit 直接 source 目标 bootstrap，毒丸会被吃掉（证明毒丸是活的）
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION -u SK_TOOLBOX_LOADED -u TOOLBOX_ROOT \
+  HOME="$tb/nohome" \
+  bash -c '
+    set -u
+    . "$HOME/.local/share/faketb/lib/bootstrap.sh" || exit 3
+    [ "${POISON_TOUCHED:-}" = "1" ] || exit 4
+    printf "POISON=live\n"
+  ') || rc=$?
+assert_eq "0" "$rc" "control: direct source hits bundled shellkit"
+assert_eq "POISON=live" "$out" "poison shellkit is reachable without use_toolbox"

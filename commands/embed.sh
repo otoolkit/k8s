@@ -9,8 +9,9 @@
 #     k8s_kubectl get nodes
 #
 # 拷过去的东西：lib/（bootstrap + find_shellkit + k8s + registry）+ VERSION + API.md。
-# vendor/shellkit 有就一并拷（嵌出的副本可独立跑）；没有也能嵌 ——
-# 对方的查找链会从组装根 / SHELLKIT_DIR / 系统安装找到共用的 shellkit。
+# shellkit 落共享槽 DEST/vendor/shellkit（嵌 N 个 toolbox 也只留一份，查找链
+# 从 DEST/vendor/<toolbox> 天然命中）；没有自带也能嵌 —— 查找链会从组装根 /
+# SHELLKIT_DIR / 系统安装找到共用的 shellkit。
 # 不拷 commands/、tests/、ext/ —— 那是「应用」层，对方自己长。
 
 cmd_embed() {
@@ -42,7 +43,7 @@ cmd_embed() {
 
 # embed_to DEST [FORCE] —— 落盘到 DEST/vendor/k8stoolbox
 embed_to() {
-  local __dest=${1:-} __force=${2:-} __target="" __src="" __f=""
+  local __dest=${1:-} __force=${2:-} __target="" __src="" __f="" __shared=""
   if [ -z "$__dest" ]; then
     log_error "用法: k8stoolbox embed to <目标工程目录>"
     return "$SK_USAGE"
@@ -72,12 +73,22 @@ embed_to() {
     log_debug "copied lib/$__f"
   done
 
-  # 2. shellkit 依赖（自带 vendor 就镜像一份；没有就靠查找链用共享副本）
-  if [ -d "$K8TB_HOME/vendor/shellkit" ]; then
+  # 2. shellkit 依赖 —— 落共享槽 DEST/vendor/shellkit：嵌 N 个 toolbox 也只留一份，
+  #    DEST/vendor/<toolbox> 靠查找链（../vendor/shellkit）天然命中。
+  #    已有就跳过（--force 刷新）；老布局「target 自带 vendor」的残留顺手清掉。
+  if [ -d "$__target/vendor" ]; then
     run --no-die rm -rf "$__target/vendor" || true
-    fs_ensure_dir "$__target/vendor" 755 || return "$SK_ERR"
-    run --no-die cp -R "$K8TB_HOME/vendor/shellkit" "$__target/vendor/shellkit" || return "$SK_ERR"
-    log_ok "shellkit 库已镜像"
+  fi
+  __shared="$__dest/vendor/shellkit"
+  if [ -d "$__shared" ] && [ -z "$__force" ]; then
+    log_info "共享槽已有 shellkit，跳过: ${__shared}（--force 可刷新）"
+  elif [ -d "$K8TB_HOME/vendor/shellkit" ]; then
+    if [ -d "$__shared" ]; then
+      run --no-die rm -rf "$__shared" || true
+    fi
+    fs_ensure_dir "$__dest/vendor" 755 || return "$SK_ERR"
+    run --no-die cp -R "$K8TB_HOME/vendor/shellkit" "$__shared" || return "$SK_ERR"
+    log_ok "shellkit 已落共享槽: $__shared"
   else
     log_warn "本工程未自带 vendor/shellkit，嵌出的副本靠查找链用共享 shellkit"
   fi
@@ -97,9 +108,12 @@ embed_to() {
 
 之后可用 k8s_* / k8tb_* 与 shellkit 的 log_* conf_* fs_* run …
 完整 API 见 API.md；交互/命令层没拷过来，只装能力。
+shellkit 在 ../shellkit 共享槽（vendor/shellkit）：多个 toolbox 嵌进来只留一份。
+要借别的 toolbox 的能力（如 lin_*），用 use_toolbox（见 API.md「组合复用」）。
 
 升级：在有网机器上更新 K8sToolbox 后重新执行
     k8stoolbox embed to <你的工程> --force
+（--force 连共享槽的 shellkit 一起刷新）
 " 644 || true
 
   log_ok "已嵌入: $__target"
@@ -117,6 +131,13 @@ API 版本: ${K8TB_API_VERSION}
 入口: \`lib/bootstrap.sh\`（只 source 这一个文件）
 
     . /path/to/k8stoolbox/lib/bootstrap.sh
+
+## 组合复用（借别的 toolbox 的能力）
+
+    use_toolbox <NAME> [BASE_DIR]   # source 它的 lib/bootstrap.sh，API 即可用
+
+解析: ../<NAME> → vendor/<NAME> → ~/.local/share/<NAME> → /usr/local/share/<NAME>。
+shellkit 只用调用方已加载的那一份，目标自带的 vendor/shellkit 不会被引用。
 
 ## 稳定性约定
 
@@ -196,7 +217,7 @@ k8stoolbox embed — 嵌出基础库到别的工程
   k8stoolbox embed <动作> [选项]
 
 动作:
-  to DIR      拷贝基础层到 DIR/vendor/k8stoolbox/
+  to DIR      拷贝基础层到 DIR/vendor/k8stoolbox/（shellkit 落 DIR/vendor/shellkit 共享槽）
   api         打印公开 API 文档
 
 选项:

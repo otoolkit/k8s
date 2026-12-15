@@ -25,6 +25,10 @@
 # shellkit 的 bootstrap 会重置 SK_CLI_NAMES 等全局，二次加载会把先注册的
 # 子命令冲掉 —— 多工程组装进同一进程时靠这道守卫保平安。
 #
+# 组合复用（借另一个 toolbox 的能力，见文件尾 use_toolbox）：
+#   use_toolbox linuxtoolbox "$PWD" || return 2
+#   # 之后 linuxtoolbox 的 lin_* 可用；它的 vendor/shellkit 不会被引用
+#
 # 退出码：0 找到（或已加载） / 3 没找到
 
 find_shellkit() {
@@ -128,5 +132,91 @@ load_shellkit() {
   . "$SHELLKIT_LIB"
   SHELLKIT_LOADED="$SHELLKIT_ROOT"
   export SHELLKIT_LOADED
+  return 0
+}
+
+# use_toolbox NAME [BASE_DIR] —— 组合复用：借用另一个 toolbox 的公开 API
+#
+# 用法（在自己的脚本里，shellkit 会被先装上）：
+#   use_toolbox linuxtoolbox "$PWD" || exit $?
+#   lin_need_tools tar        # linuxtoolbox 的 lin_* 现在可用
+#
+# 解析链（先命中先用）：
+#   1. <BASE>/../NAME          同级检出 / 组装根 / embed 的 vendor 槽
+#   2. <BASE>/vendor/NAME      工程自带
+#   3. $HOME/.local/share/NAME 用户安装
+#   4. /usr/local/share/NAME   系统安装
+#
+# 只 source 目标的 lib/bootstrap.sh（基础层；它的命令与界面不进来）。
+# shellkit 一律用调用方上下文先加载的那份 —— 加载守卫让目标自己的
+# vendor/shellkit 永远不会被碰（借能力不借库）。
+#
+# 幂等：同一 NAME 一个进程里只 source 一次（SK_TOOLBOX_LOADED 空格列表）。
+#
+# 出参：
+#   TOOLBOX_ROOT       借到的 toolbox 根目录
+#   SK_TOOLBOX_LOADED  本进程已借过的 toolbox 名（空格分隔，追加）
+#
+# 退出码：0 成功（含已借过） / 2 借不到（NAME 非法 / 目标缺 lib/bootstrap.sh /
+#         shellkit 未就位） / 3 找不到 NAME
+use_toolbox() {
+  local __name="${1:-}" __base="${2:-.}"
+  local __root="" __candidate="" __found_dir=""
+
+  case "$__name" in
+    '' | . | .. | */*)
+      printf '[ERROR] use_toolbox: NAME 非法（%s）\n' "$__name" >&2
+      return 2
+      ;;
+  esac
+
+  for __candidate in \
+    "$__base/../$__name" \
+    "$__base/vendor/$__name" \
+    "${HOME}/.local/share/$__name" \
+    "/usr/local/share/$__name"; do
+    if [ -r "$__candidate/lib/bootstrap.sh" ]; then
+      __root="$(cd "$__candidate" 2>/dev/null && pwd)"
+      break
+    fi
+    # 目录在但缺 bootstrap：记下第一个，报错时好指路
+    if [ -z "$__found_dir" ] && [ -d "$__candidate" ]; then
+      __found_dir="$__candidate"
+    fi
+  done
+
+  if [ -z "$__root" ]; then
+    if [ -n "$__found_dir" ]; then
+      printf '[ERROR] use_toolbox: %s 缺 lib/bootstrap.sh（%s）\n' "$__name" "$__found_dir" >&2
+      return 2
+    fi
+    printf '[ERROR] use_toolbox: 找不到 %s（../%s → vendor/%s → ~/.local/share/%s → /usr/local/share/%s）\n' \
+      "$__name" "$__name" "$__name" "$__name" "$__name" >&2
+    return 3
+  fi
+
+  TOOLBOX_ROOT="$__root"
+  export TOOLBOX_ROOT
+
+  # 幂等：同一 NAME 不重复 source
+  case " ${SK_TOOLBOX_LOADED:-} " in
+    *" $__name "*) return 0 ;;
+  esac
+
+  # 先把 shellkit 从调用方上下文装上 —— 加载守卫让目标自己的
+  # vendor/shellkit 不会被碰（借能力不借库）
+  if ! load_shellkit "$__base"; then
+    printf '[ERROR] use_toolbox: shellkit 未就位，拒绝加载 %s（会误引它自带的 shellkit）\n' "$__name" >&2
+    return 2
+  fi
+
+  # shellcheck disable=SC1090
+  if ! . "$__root/lib/bootstrap.sh"; then
+    printf '[ERROR] use_toolbox: source %s/lib/bootstrap.sh 失败\n' "$__root" >&2
+    return 2
+  fi
+
+  SK_TOOLBOX_LOADED="${SK_TOOLBOX_LOADED:-}${SK_TOOLBOX_LOADED:+ }$__name"
+  export SK_TOOLBOX_LOADED
   return 0
 }

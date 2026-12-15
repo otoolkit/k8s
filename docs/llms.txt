@@ -63,6 +63,9 @@
   `../vendor/shellkit` 组装根 → `../shellkit` 同级 → `vendor/shellkit` 自带 →
   用户/系统安装）。同族 toolbox 组装进一个新工程时只留一份 shellkit；
   同一 bash 进程里 source 多个 bootstrap 安全（`load_shellkit` 只载一次）
+- **组合复用**：`use_toolbox <NAME> [BASE]` 借同族其它 toolbox 的 API（如
+  `use_toolbox linuxtoolbox "$PWD"` 拿到 `lin_*`）；只 source 它的
+  `lib/bootstrap.sh`，它自带的 `vendor/shellkit` 不会被引用
 - **不知道命令**：`k8stoolbox cheat <topic>`；本文件 `k8stoolbox llms`
 
 ## 示例输出
