@@ -2,6 +2,24 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.6] - 2026-12-15
+
+### Added
+- **组合复用 `use_toolbox NAME [BASE]`**（`lib/find_shellkit.sh`，四个 toolbox
+  通用）：借同族其它 toolbox 的公开 API，如 `use_toolbox linuxtoolbox "$PWD"`
+  拿到 `lin_*`。只 source 目标的 `lib/bootstrap.sh`（基础层）；shellkit 一律用
+  调用方已加载的那一份 —— 加载守卫保证目标自带的 `vendor/shellkit` 不会被引用。
+  解析链 `../<NAME>` → `vendor/<NAME>` → `~/.local/share/<NAME>` →
+  `/usr/local/share/<NAME>`；幂等（`SK_TOOLBOX_LOADED`），出参 `TOOLBOX_ROOT`。
+  退出码 0 成功（含已借过）/ 2 借不到 / 3 找不到。
+- README 新增「组合复用」章节，AGENTS / llms.txt 同步提及。
+
+### Changed
+- **`embed` 的 shellkit 改落共享槽 `DEST/vendor/shellkit`**：嵌 N 个 toolbox
+  也只留一份（原来每个 `vendor/<toolbox>/vendor/shellkit` 各一份），
+  `DEST/vendor/<toolbox>` 靠查找链天然命中。已有就跳过，`--force` 连共享槽
+  一起刷新；老布局的自带 vendor 残留顺手清掉。
+
 ## [0.1.5] - 2026-12-14
 
 ### Added
