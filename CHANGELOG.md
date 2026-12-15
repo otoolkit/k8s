@@ -33,7 +33,8 @@
 - **加载守卫**：`load_shellkit` 进程内只 source 一次 shellkit。
   同一 bash 里 source 多个工程的 bootstrap 不会再重置 `SK_CLI_NAMES` 等全局，
   先注册的子命令不会被冲掉。
-- `doctor` / `version` 报**实际用的那份** shellkit（带路径），不再写死 vendor。
+- `doctor` 报**实际用的那份** shellkit（带路径），`version` 报其版本号——都读
+  `SHELLKIT_ROOT`，不再写死 vendor。
 
 ### Fixed
 - **`embed` 漏拷 `find_shellkit.sh`**：嵌出的库直接挂（缺文件）。
