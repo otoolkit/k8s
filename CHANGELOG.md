@@ -2,6 +2,12 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.7] - 2026-12-15
+
+### Fixed
+- **文档**：CHANGELOG 0.1.5 的 shellkit 上报措辞对齐实现——`doctor` 报实际用的那份
+  shellkit（带路径），`version` 报其版本号（两者都读 `SHELLKIT_ROOT`，不写死 vendor）。
+
 ## [0.1.6] - 2026-12-15
 
 ### Added
