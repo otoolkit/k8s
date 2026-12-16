@@ -139,3 +139,20 @@ assert_true test -s "$TGT2/vendor/shellkit/lib/bootstrap.sh"
 out=$("$ENTRY" api 2>/dev/null)
 assert_contains "$out" "K8sToolbox 公开 API" "api prints the API doc"
 assert_contains "$out" "k8tb_cmd" "api documents k8tb_cmd"
+
+# CASE: embed 目标路径被普通文件占用 → 友好报错 rc=3（不是裸 mkdir 错）
+FTP="$WORKDIR/fileproj"
+rm -rf "$FTP" && mkdir -p "$FTP/vendor"
+: >"$FTP/vendor/k8stoolbox"
+out=$("$ENTRY" embed to "$FTP" 2>&1)
+assert_eq "3" "$?" "embed onto a file is precondition error"
+assert_contains "$out" "不是目录" "embed onto a file explains the conflict"
+assert_not_contains "$out" "mkdir:" "no raw mkdir error"
+
+# CASE: embed 共享槽路径被普通文件占用 → 友好报错 rc=3
+SFP="$WORKDIR/slotfile"
+rm -rf "$SFP" && mkdir -p "$SFP/vendor"
+: >"$SFP/vendor/shellkit"
+out=$("$ENTRY" embed to "$SFP" 2>&1)
+assert_eq "3" "$?" "embed with slot-as-file is precondition error"
+assert_contains "$out" "不是目录" "slot-as-file explained"

@@ -32,13 +32,29 @@
 # 退出码：0 找到（或已加载） / 3 没找到
 
 find_shellkit() {
-  local __base="${1:-.}" __home="${2:-}" __candidate=""
+  local __base="${1:-.}" __home="${2:-}" __candidate="" __skdir="" __canon=""
+
+  # 输入规范化：返回值 SHELLKIT_ROOT/LIB/LOADED 会导出给调用方，调用方
+  # 之后 cd 也不能让它失效 ⇒ 相对路径的 BASE/HOME/SHELLKIT_DIR 先 cd -P
+  # 成绝对路径。（step 2/3 原本就有 cd；step 1/4/5 直接拼原值会留下相对路径）
+  if [ -d "$__base" ]; then
+    __canon="$(cd -P "$__base" 2>/dev/null && pwd)" && __base="$__canon"
+  fi
+  if [ -n "$__home" ] && [ -d "$__home" ]; then
+    __canon="$(cd -P "$__home" 2>/dev/null && pwd)" && __home="$__canon"
+  fi
+  if [ -n "${SHELLKIT_DIR:-}" ]; then
+    if [ -d "$SHELLKIT_DIR" ]; then
+      __canon="$(cd -P "$SHELLKIT_DIR" 2>/dev/null && pwd)" && __skdir="$__canon"
+    fi
+    [ -n "$__skdir" ] || __skdir="$SHELLKIT_DIR"
+  fi
 
   # 1. 显式指定
-  if [ -n "${SHELLKIT_DIR:-}" ]; then
-    __candidate="$SHELLKIT_DIR/lib/bootstrap.sh"
+  if [ -n "$__skdir" ]; then
+    __candidate="$__skdir/lib/bootstrap.sh"
     if [ -r "$__candidate" ]; then
-      SHELLKIT_ROOT="$SHELLKIT_DIR"
+      SHELLKIT_ROOT="$__skdir"
       SHELLKIT_LIB="$__candidate"
       export SHELLKIT_LIB SHELLKIT_ROOT
       return 0

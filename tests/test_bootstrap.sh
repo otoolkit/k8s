@@ -286,3 +286,65 @@ out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u
   ') || rc=$?
 assert_eq "0" "$rc" "control: direct source hits bundled shellkit"
 assert_eq "POISON=live" "$out" "poison shellkit is reachable without use_toolbox"
+
+# ---- 相对路径输入：SHELLKIT_ROOT 必须是绝对路径（cd 之后仍可读）----
+
+# CASE: load_shellkit 传相对 BASE（.）→ SHELLKIT_ROOT 绝对且 cd 后仍可读
+rel="$TEST_TMP_ROOT/rels-$$"
+mkdir -p "$rel/proj/vendor/shellkit/lib"
+: >"$rel/proj/vendor/shellkit/lib/bootstrap.sh"
+echo "9.9.9" >"$rel/proj/vendor/shellkit/VERSION"
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION \
+  bash -c '
+    set -u
+    cd "'"$rel"'/proj" || exit 2
+    . "'"$FIND"'"
+    load_shellkit . >/dev/null 2>&1 || exit 3
+    printf "ROOT=%s\n" "$SHELLKIT_ROOT"
+    cd /
+    [ -r "$SHELLKIT_ROOT/VERSION" ] && echo AFTER-CD-OK || echo AFTER-CD-BROKEN
+  ') || rc=$?
+assert_eq "0" "$rc" "relative BASE load exits 0"
+assert_contains "$out" "ROOT=/" "relative BASE yields absolute SHELLKIT_ROOT"
+assert_contains "$out" "AFTER-CD-OK" "relative BASE SHELLKIT_ROOT readable after cd"
+assert_not_contains "$out" "AFTER-CD-BROKEN" "relative BASE SHELLKIT_ROOT must not break after cd"
+
+# CASE: SHELLKIT_DIR 传相对路径 → SHELLKIT_ROOT 绝对（cd 后仍可读）
+mkdir -p "$rel/kit/lib"
+: >"$rel/kit/lib/bootstrap.sh"
+echo "8.8.8" >"$rel/kit/VERSION"
+rc=0
+out=$(env -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION \
+  SHELLKIT_DIR=./kit \
+  bash -c '
+    set -u
+    cd "'"$rel"'" || exit 2
+    . "'"$FIND"'"
+    load_shellkit "'"$rel"'/proj" >/dev/null 2>&1 || exit 3
+    printf "ROOT=%s\n" "$SHELLKIT_ROOT"
+    cd /
+    [ -r "$SHELLKIT_ROOT/VERSION" ] && echo AFTER-CD-OK || echo AFTER-CD-BROKEN
+  ') || rc=$?
+assert_eq "0" "$rc" "relative SHELLKIT_DIR load exits 0"
+assert_contains "$out" "ROOT=/" "relative SHELLKIT_DIR yields absolute root"
+assert_contains "$out" "AFTER-CD-OK" "relative SHELLKIT_DIR root readable after cd"
+
+# CASE: 相对 HOME_DIR 的 vendor/shellkit（step5 重定位）→ 绝对
+mkdir -p "$rel/home/vendor/shellkit/lib"
+: >"$rel/home/vendor/shellkit/lib/bootstrap.sh"
+echo "7.7.7" >"$rel/home/vendor/shellkit/VERSION"
+rc=0
+out=$(env -u SHELLKIT_DIR -u SHELLKIT_ROOT -u SHELLKIT_LIB -u SHELLKIT_LOADED -u SK_VERSION \
+  bash -c '
+    set -u
+    cd "'"$rel"'" || exit 2
+    . "'"$FIND"'"
+    load_shellkit "'"$rel"'/noproj" ./home >/dev/null 2>&1 || exit 3
+    printf "ROOT=%s\n" "$SHELLKIT_ROOT"
+    cd /
+    [ -r "$SHELLKIT_ROOT/VERSION" ] && echo AFTER-CD-OK || echo AFTER-CD-BROKEN
+  ') || rc=$?
+assert_eq "0" "$rc" "relative HOME_DIR load exits 0"
+assert_contains "$out" "ROOT=/" "relative HOME_DIR yields absolute root"
+assert_contains "$out" "AFTER-CD-OK" "relative HOME_DIR root readable after cd"

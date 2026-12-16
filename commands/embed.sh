@@ -53,7 +53,16 @@ embed_to() {
     return "$SK_PRECOND"
   fi
 
+  # 路径占用检查：同名普通文件/符号链接不能交给 mkdir，给明确报错
+  if [ -e "$__dest/vendor" ] && [ ! -d "$__dest/vendor" ]; then
+    log_error "vendor 路径已存在且不是目录: ${__dest}/vendor"
+    return "$SK_PRECOND"
+  fi
   __target="$__dest/vendor/k8stoolbox"
+  if [ -e "$__target" ] && [ ! -d "$__target" ]; then
+    log_error "目标路径已存在且不是目录: ${__target}"
+    return "$SK_PRECOND"
+  fi
   if [ -d "$__target" ] && [ -z "$__force" ]; then
     log_error "目标已存在: ${__target}（加 --force 覆盖）"
     return "$SK_PRECOND"
@@ -80,6 +89,10 @@ embed_to() {
     run --no-die rm -rf "$__target/vendor" || true
   fi
   __shared="$__dest/vendor/shellkit"
+  if [ -e "$__shared" ] && [ ! -d "$__shared" ]; then
+    log_error "共享槽路径已存在且不是目录: ${__shared}"
+    return "$SK_PRECOND"
+  fi
   if [ -d "$__shared" ] && [ -z "$__force" ]; then
     log_info "共享槽已有 shellkit，跳过: ${__shared}（--force 可刷新）"
   elif [ -d "$K8TB_HOME/vendor/shellkit" ]; then
