@@ -3715,7 +3715,7 @@ cmd_demo() {
   printf '  shellkit upgrade %s\n' "$__dir"
 
   printf '\n%s\n' "$(_t 'where to read more')"
-  printf '  https://otoolkit.github.io/shellkit/\n'
+  printf '  https://yi-nology.github.io/shellkit/\n'
   printf '  docs/REFERENCE.md\n'
   printf '  skills/shellkit/SKILL.md\n'
   return "$SK_OK"
