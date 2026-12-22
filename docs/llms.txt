@@ -103,3 +103,10 @@ $ k8stoolbox backup all     # stdout 最后一行是备份目录
 - `health` 的 WARN 不影响退出码（0=可接受）；只有 FAIL 才返回 1。
 - `restore etcd` 是高风险动作：演练输出必须给用户看过再 `--apply`。
 - 菜单、帮助文本与本文件如有出入，以 `k8stoolbox <cmd> -h` 与源码为准。
+
+## 家族入口
+
+- 工具箱矩阵：https://otoolkit.github.io/toolboxes/
+- AI 使用指南：https://otoolkit.github.io/ai-guide/
+- 站点总览 AI 参考：https://otoolkit.github.io/llms.txt
+- 家族官网：https://otoolkit.github.io/
