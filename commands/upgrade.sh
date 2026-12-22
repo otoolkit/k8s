@@ -110,15 +110,15 @@ upgrade_precheck() {
   # 证书有效期（kubeadm 证书）
   upgrade_check_certs
 
-  # etcd 健康
-  if os_has_cmd etcdctl; then
-    local __ep="" __cacert="" __cert="" __key=""
-    __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-    __cacert=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
-    __cert=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
-    __key=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
-    if [ -f "$__cacert" ] && [ -f "$__cert" ] && [ -f "$__key" ]; then
-      if run --no-die etcdctl --endpoints="$__ep" --cacert="$__cacert" --cert="$__cert" --key="$__key" endpoint health >/dev/null 2>&1; then
+  # etcd 健康（委托 etcd 工具箱；未安装时跳过，不阻断升级预检）
+  if ! k8s_etcd_toolbox_load; then
+    k8s_check_skip "etcd 检查: 未安装 etcd 工具箱"
+  elif ! etcd_client_available; then
+    k8s_check_skip "etcd 检查: 无 etcdctl"
+  else
+    k8s_etcd_settings
+    if [ -f "$K8S_ETCD_CACERT" ] && [ -f "$K8S_ETCD_CERT" ] && [ -f "$K8S_ETCD_KEY" ]; then
+      if etcd_health --endpoints "$K8S_ETCD_ENDPOINTS" --cacert "$K8S_ETCD_CACERT" --cert "$K8S_ETCD_CERT" --key "$K8S_ETCD_KEY" >/dev/null 2>&1; then
         k8s_check_ok "etcd 健康"
       else
         k8s_check_fail "etcd 健康检查失败"
@@ -126,8 +126,6 @@ upgrade_precheck() {
     else
       k8s_check_skip "etcd 检查: 证书不在本机（非控制面）"
     fi
-  else
-    k8s_check_skip "etcd 检查: 无 etcdctl"
   fi
 
   k8s_check_end

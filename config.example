@@ -12,7 +12,10 @@ BACKUP_DIR=/var/backups/k8stoolbox
 # COLLECT_DIR=/var/tmp/k8stoolbox
 # COLLECT_KEEP=7
 
-# ---- etcd（控制面节点上执行时才需要）----
+# ---- etcd（控制面节点上执行时才需要；能力由 etcd 工具箱提供）----
+# k8stoolbox 在 backup/restore/upgrade/space 中按需 use_toolbox etcd 调用 etcd 工具箱
+# （同级目录 / vendor/etcd / ~/.local/share/etcd）；未安装时 etcd 部分跳过并提示，
+# 其余 Kubernetes 功能不受影响。这里只保留 Kubernetes 现场连接信息。
 ETCD_ENDPOINTS=https://127.0.0.1:2379
 ETCD_CACERT=/etc/kubernetes/pki/etcd/ca.crt
 ETCD_CERT=/etc/kubernetes/pki/etcd/server.crt

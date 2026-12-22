@@ -17,6 +17,7 @@
 - **交互菜单需要 TTY**：无参数启动在非 TTY 下返回 `3`。AI/脚本一律用子命令。
 - **配置优先级**：显式参数 > 环境变量 > `config` 文件 > 内置默认值。
 - **完全离线**：只用本机 `kubectl` / `etcdctl` / `kubeadm` / `crictl` / `openssl`。缺工具时明确报错不静默降级；先跑 `k8stoolbox doctor` 看哪些能力可用。
+- **etcd 能力委托**：etcd 引擎能力（endpoint health/status、member list、snapshot save/status/verify/restore）由独立 etcd 工具箱（目录 `etcd`，CLI `etcdtoolbox`，API `etcd_*`）提供；k8s 只保留 k3s/kubeadm 现场默认路径、备份/恢复编排和 manifest 契约。需要时在 `backup` / `restore` / `upgrade` / `space` 中按需 `use_toolbox etcd`；未安装 etcd 工具箱时非 etcd 功能照常可用，`backup all` 跳过 etcd 部分并提示。
 - **用法错优先于环境前置条件**：动作名写错时一律退 `2`（哪怕机器上没装 `kubectl`），消息指向「动作名写错」而不是「你少装了 kubectl」。
 - **子命令帮助**：`k8stoolbox <cmd> -h` 或 `k8stoolbox help <cmd>`（每个命令都有动作与选项的完整说明）；`k8stoolbox --help` 打印全部命令。
 
@@ -37,7 +38,7 @@
 | `clean` | `pods` `jobs` `images` `logs` | `--apply` | high |
 | `space` | `report` `analyze` | — | low |
 | `collect` | `bundle` `list` | `-o DIR` | low |
-| `cheat` | `all` `backup` `kubectl` `etcd` …（主题速查） | — | low |
+| `cheat` | `all` `backup` `kubectl` `etcd` …（主题速查；`etcd` 指向 etcd 工具箱提示） | — | low |
 | `doctor` | 工具链与工程自检 | — | low |
 | `api` | 打印公开库 API（嵌入方用） | — | low |
 | `extend` | `list` `path` `new` `doc`（扩展管理） | — | low |
@@ -89,7 +90,7 @@ $ k8stoolbox backup all     # stdout 最后一行是备份目录
 | `COLLECT_DIR` | `/var/tmp/k8stoolbox` | 现场包目录 |
 | `KUBECONFIG` / `K8S_CONTEXT` | 空 / 空 | 集群连接（优先级高于默认） |
 | `K8S_NAMESPACE` | `default` | 资源导出的命名空间（空=全量） |
-| `ETCD_ENDPOINTS` / `ETCD_CACERT` / `ETCD_CERT` / `ETCD_KEY` | 本机 2379 / `/etc/kubernetes/pki/etcd/…` | etcd 快照（需控制面证书） |
+| `ETCD_ENDPOINTS` / `ETCD_CACERT` / `ETCD_CERT` / `ETCD_KEY` | 本机 2379 / `/etc/kubernetes/pki/etcd/…` | k8s 侧解析后传给 etcd 工具箱 `etcd_*` API（需控制面证书） |
 | `KUBEADM_*` | 见 `config.example` | kubeadm 升级/部署 |
 | `HEALTH_*_THRESHOLD` | 85 等 | 巡检阈值（CPU/内存/磁盘/配额/证书天数） |
 | `LOG_TAIL_LINES` | 500 | 日志收集行数 |
@@ -98,6 +99,7 @@ $ k8stoolbox backup all     # stdout 最后一行是备份目录
 
 - 没装 `kubectl` 时集群类命令 rc=3 并提示装工具——不是 bug，`doctor` 会列缺什么。
 - etcd 快照 / kubeadm 升级这类控制面动作，只在控制面节点有证书时才执行，否则明确 WARN 跳过。
+- 未安装 etcd 工具箱（目录 `etcd` / CLI `etcdtoolbox`）时，`backup all` 跳过 etcd 快照并提示；`restore etcd --apply` 需要 etcd 工具箱，缺失返回 rc=3。`cheat etcd` 只给 etcd 工具箱指引。
 - `health` 的 WARN 不影响退出码（0=可接受）；只有 FAIL 才返回 1。
 - `restore etcd` 是高风险动作：演练输出必须给用户看过再 `--apply`。
 - 菜单、帮助文本与本文件如有出入，以 `k8stoolbox <cmd> -h` 与源码为准。

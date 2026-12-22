@@ -84,11 +84,12 @@ cmd_restore() {
   return "$__rc"
 }
 
-# restore_do_etcd DIR APPLY —— etcd 快照恢复
-# 快照恢复要求先停 kube-apiserver，且必须在控制面节点执行。
+# restore_do_etcd DIR APPLY —— etcd 快照恢复（委托 etcd 工具箱）
+# 快照恢复要求先停控制面、必须在控制面节点执行；停服务/切换数据目录等
+# kubeadm/k3s 编排留在 k8s，etcd 工具箱只负责恢复到指定 data-dir。
 # 默认只输出可复制的命令序列；--apply 才真正动手。
 restore_do_etcd() {
-  local __dir=${1:-} __apply=${2:-} __snap="" __data="" __ep="" __cacert="" __cert="" __key=""
+  local __dir=${1:-} __apply=${2:-} __snap="" __data=""
   __snap="$__dir/etcd.snapshot"
   __data=$(k8s_conf ETCD_RESTORE_DIR "/var/lib/etcd-restore")
 
@@ -96,15 +97,8 @@ restore_do_etcd() {
     log_error "快照不存在: $__snap"
     return "$SK_PRECOND"
   fi
-  if ! os_has_cmd etcdctl; then
-    log_error "缺少 etcdctl"
-    return "$SK_PRECOND"
-  fi
 
-  __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-  __cacert=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
-  __cert=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
-  __key=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
+  k8s_etcd_settings
 
   log_info "快照: $__snap"
   log_info "恢复目标数据目录: $__data"
@@ -115,10 +109,10 @@ restore_do_etcd() {
       printf '%s\n' \
         "# 1) 停掉 k3s（k3s 内嵌 etcd，数据目录 /var/lib/rancher/k3s/server/db/etcd）" \
         "systemctl stop k3s" \
-        "# 2) 校验并恢复快照到新目录" \
-        "etcdctl snapshot status $__snap" \
-        "etcdctl snapshot restore $__snap --data-dir=$__data \\" \
-        "  --endpoints=$__ep --cacert=$__cacert --cert=$__cert --key=$__key" \
+        "# 2) 校验并恢复快照到新目录（etcd 工具箱）" \
+        "etcdtoolbox snapshot status $__snap" \
+        "etcdtoolbox snapshot restore $__snap --data-dir $__data \\" \
+        "  --endpoints $K8S_ETCD_ENDPOINTS --cacert $K8S_ETCD_CACERT --cert $K8S_ETCD_CERT --key $K8S_ETCD_KEY --apply" \
         "# 3) 换数据目录：备份旧 etcd 数据后把 restore 目录移过去" \
         "mv /var/lib/rancher/k3s/server/db/etcd /var/lib/rancher/k3s/server/db/etcd.bak.\$(date +%Y%m%d%H%M%S) && mv $__data /var/lib/rancher/k3s/server/db/etcd" \
         "# 4) 重启 k3s 让控制面回来" \
@@ -127,10 +121,10 @@ restore_do_etcd() {
       printf '%s\n' \
         "# 1) 停掉控制面（以 kubeadm 静态 Pod 为例）" \
         "crictl stop \$(crictl ps -q --label io.kubernetes.pod.name=kube-apiserver-\$(hostname)) 2>/dev/null || true" \
-        "# 2) 校验并恢复快照到新目录" \
-        "etcdctl snapshot status $__snap" \
-        "etcdctl snapshot restore $__snap --data-dir=$__data \\" \
-        "  --endpoints=$__ep --cacert=$__cacert --cert=$__cert --key=$__key" \
+        "# 2) 校验并恢复快照到新目录（etcd 工具箱）" \
+        "etcdtoolbox snapshot status $__snap" \
+        "etcdtoolbox snapshot restore $__snap --data-dir $__data \\" \
+        "  --endpoints $K8S_ETCD_ENDPOINTS --cacert $K8S_ETCD_CACERT --cert $K8S_ETCD_CERT --key $K8S_ETCD_KEY --apply" \
         "# 3) 换数据目录：备份旧 /var/lib/etcd 后把 restore 目录移过去" \
         "mv /var/lib/etcd /var/lib/etcd.bak.\$(date +%Y%m%d%H%M%S) && mv $__data /var/lib/etcd" \
         "# 4) 重启 kubelet 让静态 Pod 回来" \
@@ -139,15 +133,26 @@ restore_do_etcd() {
     return 0
   fi
 
-  if ! run --no-die etcdctl snapshot status "$__snap"; then
+  if ! k8s_etcd_toolbox_load; then
+    log_error "未安装 etcd 工具箱，无法恢复 etcd 快照（安装 etcdtoolbox 后重试）"
+    return "$SK_PRECOND"
+  fi
+  if ! etcd_client_available; then
+    log_error "缺少 etcdctl"
+    return "$SK_PRECOND"
+  fi
+
+  if ! etcd_snapshot_verify "$__snap"; then
     log_error "快照状态异常，终止恢复"
     return "$SK_VERIFY"
   fi
 
   fs_ensure_dir "$__data" 700 || return "$SK_ERR"
-  if ! run --no-die etcdctl snapshot restore "$__snap" \
-    --data-dir="$__data" \
-    --endpoints="$__ep" --cacert="$__cacert" --cert="$__cert" --key="$__key"; then
+  if ! etcd_snapshot_restore "$__snap" "$__data" \
+    --endpoints "$K8S_ETCD_ENDPOINTS" \
+    --cacert "$K8S_ETCD_CACERT" \
+    --cert "$K8S_ETCD_CERT" \
+    --key "$K8S_ETCD_KEY"; then
     log_error "etcd snapshot restore 失败"
     return "$SK_ERR"
   fi

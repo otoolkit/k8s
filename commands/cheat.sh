@@ -56,13 +56,8 @@ k8stoolbox backup verify /var/backups/...    # 校验 SHA256
 k8stoolbox restore resources --dir DIR --apply
 k8stoolbox restore etcd --dir DIR            # 默认只打印恢复步骤
 
-# 手工 etcd（kubeadm 路径；k3s 证书在 /var/lib/rancher/k3s/server/tls/etcd/）
-etcdctl --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
-  --cert=/etc/kubernetes/pki/etcd/server.crt \
-  --key=/etc/kubernetes/pki/etcd/server.key \
-  snapshot save /tmp/etcd.snapshot
-etcdctl snapshot status /tmp/etcd.snapshot
+# etcd 速查已迁移到 etcd 工具箱
+etcdtoolbox cheat show snapshot
 EOF
 }
 
@@ -193,20 +188,16 @@ EOF
 
 cheat_etcd() {
   cat <<'EOF'
-## etcd 速查
-ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
-  --cert=/etc/kubernetes/pki/etcd/server.crt \
-  --key=/etc/kubernetes/pki/etcd/server.key \
-  endpoint health
-
-etcdctl endpoint status -w table
-etcdctl snapshot save /tmp/etcd.snapshot
-etcdctl snapshot status /tmp/etcd.snapshot
-etcdctl snapshot restore /tmp/etcd.snapshot --data-dir=/var/lib/etcd-restore
-
-# 查 key
-etcdctl get /registry --prefix --keys-only | head
+## etcd 速查（已迁移到 etcd 工具箱）
+etcd 引擎/客户端能力（endpoint health/status、member list、snapshot save/status/restore）
+已迁移到独立的 etcd 工具箱（CLI: etcdtoolbox）：
+  etcdtoolbox cheat show etcd                # etcd 速查卡
+  etcdtoolbox endpoint health                # 端点健康
+  etcdtoolbox endpoint status                # 端点状态
+  etcdtoolbox snapshot save FILE             # 保存快照
+  etcdtoolbox snapshot restore FILE --data-dir DIR --apply
+k8stoolbox 的 backup / restore / upgrade / space 会按需 use_toolbox etcd 自动调用它；
+未安装 etcd 工具箱时，非 etcd 功能照常可用，etcd 部分跳过并给出提示。
 EOF
 }
 
@@ -230,7 +221,7 @@ k8stoolbox cheat — 离线命令速查卡
   logs        日志
   clean       清理
   kubectl     kubectl 速查
-  etcd        etcd 速查
+  etcd        指向 etcd 工具箱的提示
 
 示例:
   k8stoolbox cheat kubectl

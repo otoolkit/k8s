@@ -119,16 +119,22 @@ space_analyze() {
     docker system df >"$__outdir/docker-df.txt" 2>&1 || true
   fi
 
-  # etcd 大小（控制面）
-  if os_has_cmd etcdctl; then
-    local __ep="" __cacert="" __cert="" __key=""
-    __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-    __cacert=$(k8s_conf ETCD_CACERT "/etc/kubernetes/pki/etcd/ca.crt")
-    __cert=$(k8s_conf ETCD_CERT "/etc/kubernetes/pki/etcd/server.crt")
-    __key=$(k8s_conf ETCD_KEY "/etc/kubernetes/pki/etcd/server.key")
-    if [ -f "$__cacert" ]; then
-      run --no-die etcdctl --endpoints="$__ep" --cacert="$__cacert" --cert="$__cert" --key="$__key" \
-        endpoint status -w table >"$__outdir/etcd-status.txt" 2>&1 || true
+  # etcd 大小（控制面；委托 etcd 工具箱，未安装时跳过）
+  if k8s_etcd_toolbox_load && etcd_client_available; then
+    k8s_etcd_settings
+    if [ -f "$K8S_ETCD_CACERT" ]; then
+      etcd_endpoint_status \
+        --endpoints "$K8S_ETCD_ENDPOINTS" \
+        --cacert "$K8S_ETCD_CACERT" \
+        --cert "$K8S_ETCD_CERT" \
+        --key "$K8S_ETCD_KEY" \
+        >"$__outdir/etcd-status.txt" 2>&1 || true
+      etcd_db_size \
+        --endpoints "$K8S_ETCD_ENDPOINTS" \
+        --cacert "$K8S_ETCD_CACERT" \
+        --cert "$K8S_ETCD_CERT" \
+        --key "$K8S_ETCD_KEY" \
+        >"$__outdir/etcd-db-size.txt" 2>&1 || true
     fi
   fi
   return 0

@@ -153,6 +153,33 @@ k8s_need_kubectl() {
   k8s_need_tools kubectl
 }
 
+# ---------- etcd 工具箱委托 ----------
+
+# k8s_etcd_toolbox_load —— 按需加载同族 etcd 工具箱基础层。
+# 只在真正需要 etcd 能力的函数里调用，不放进 bootstrap 强加载。
+# 解析链（use_toolbox）：<K8TB_ROOT>/../etcd → vendor/etcd → ~/.local/share/etcd
+# → /usr/local/share/etcd。未安装返回 SK_PRECOND。
+k8s_etcd_toolbox_load() {
+  if declare -F etcd_snapshot_save >/dev/null 2>&1; then
+    return 0
+  fi
+  if ! use_toolbox etcd "${K8TB_ROOT:-$PWD}" >/dev/null 2>&1; then
+    return "$SK_PRECOND"
+  fi
+  return 0
+}
+
+# k8s_etcd_settings —— 读取 k8s 的 ETCD_* 配置并解析发行版默认证书路径。
+# 出参全局：K8S_ETCD_ENDPOINTS / K8S_ETCD_CACERT / K8S_ETCD_CERT / K8S_ETCD_KEY。
+# Kubernetes 现场约定留在 k8s；解析结果显式传给 etcd 工具箱 API。
+k8s_etcd_settings() {
+  K8S_ETCD_ENDPOINTS=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
+  K8S_ETCD_CACERT=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
+  K8S_ETCD_CERT=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
+  K8S_ETCD_KEY=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
+  return 0
+}
+
 # k8s_cluster_reachable —— apiserver 可达性；不可达返回 SK_PRECOND
 # 进程内缓存（issue#14）：health all 的每个检查、菜单 banner 的每轮重绘都会探测，
 # 黑洞 context 下每次 10s+；同一进程只探一次，结果存 _K8TB_REACHABLE（1/0）

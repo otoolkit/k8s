@@ -110,42 +110,41 @@ cmd_backup() {
   return "$__rc"
 }
 
-# backup_do_etcd DIR —— etcd 快照（控制面节点本地执行）
+# backup_do_etcd DIR —— etcd 快照（委托 etcd 工具箱；控制面节点本地执行）
+# 保持 etcd.snapshot 文件名与备份 manifest 契约不变。
 backup_do_etcd() {
-  local __dir=${1:-} __ep="" __cacert="" __cert="" __key=""
+  local __dir=${1:-}
   local __snapshot="$__dir/etcd.snapshot"
 
-  if ! os_has_cmd etcdctl; then
+  if ! k8s_etcd_toolbox_load; then
+    log_warn "未安装 etcd 工具箱，跳过 etcd 快照（安装 etcd 工具箱 / etcdtoolbox 后重试）"
+    return 0
+  fi
+  if ! etcd_client_available; then
     log_warn "未找到 etcdctl，跳过 etcd 快照（在控制面节点安装 etcdctl 后重试）"
     return 0
   fi
 
-  __ep=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
-  __cacert=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
-  __cert=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
-  __key=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
-
-  if [ ! -f "$__cacert" ] || [ ! -f "$__cert" ] || [ ! -f "$__key" ]; then
+  k8s_etcd_settings
+  if [ ! -f "$K8S_ETCD_CACERT" ] || [ ! -f "$K8S_ETCD_CERT" ] || [ ! -f "$K8S_ETCD_KEY" ]; then
     log_warn "etcd 证书不全，跳过快照（需在控制面节点执行，或配置 ETCD_CACERT/ETCD_CERT/ETCD_KEY）"
     return 0
   fi
 
   log_info "保存 etcd 快照: $__snapshot"
-  if ! run --no-die etcdctl \
-    --endpoints="$__ep" \
-    --cacert="$__cacert" \
-    --cert="$__cert" \
-    --key="$__key" \
-    snapshot save "$__snapshot"; then
+  if ! etcd_snapshot_save "$__snapshot" \
+    --endpoints "$K8S_ETCD_ENDPOINTS" \
+    --cacert "$K8S_ETCD_CACERT" \
+    --cert "$K8S_ETCD_CERT" \
+    --key "$K8S_ETCD_KEY"; then
     log_error "etcd 快照失败"
     return "$SK_ERR"
   fi
 
-  # 快照校验：etcdctl snapshot status 存在就用
-  if etcdctl snapshot status "$__snapshot" >/dev/null 2>&1; then
+  if etcd_snapshot_verify "$__snapshot"; then
     log_ok "etcd 快照校验通过"
   else
-    log_warn "etcdctl snapshot status 不可用，跳过快照自检"
+    log_warn "etcd 快照校验失败（etcdctl snapshot status 不可用或快照损坏）"
   fi
   return 0
 }
@@ -663,17 +662,18 @@ cmd_backup_preflight() {
     k8s_check_fail "备份目录不可写: ${__root}（改 BACKUP_DIR 或用 -o）"
   fi
 
-  # 5. etcd 证书（控制面才需要）
-  local __cacert=""
-  __cacert=$(k8s_conf ETCD_CACERT "/etc/kubernetes/pki/etcd/ca.crt")
-  if os_has_cmd etcdctl; then
-    if [ -f "$__cacert" ]; then
-      k8s_check_ok "etcdctl + 证书就绪（可备份 etcd）"
-    else
-      k8s_check_warn "有 etcdctl 但无证书（非控制面节点，etcd 备份会跳过）"
-    fi
-  else
+  # 5. etcd 工具箱 + 证书（控制面才需要）
+  if ! k8s_etcd_toolbox_load; then
+    k8s_check_skip "etcd 备份: 未安装 etcd 工具箱"
+  elif ! etcd_client_available; then
     k8s_check_skip "etcd 备份: 无 etcdctl"
+  else
+    k8s_etcd_settings
+    if [ -f "$K8S_ETCD_CACERT" ]; then
+      k8s_check_ok "etcd 工具箱 + 证书就绪（可备份 etcd）"
+    else
+      k8s_check_warn "有 etcd 工具箱但无证书（非控制面节点，etcd 备份会跳过）"
+    fi
   fi
 
   # 6. 现有备份数量

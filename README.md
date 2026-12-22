@@ -117,12 +117,27 @@ shellkit 只用调用方已加载的那一份 —— 目标自带的 `vendor/she
 同级检出、上面的组装布局、`embed` 出的 `vendor/<toolbox>` 布局都在第一级
 `../<NAME>` 命中；独立安装走 `~/.local/share/<NAME>`。
 
+### etcd 能力委托（etcd 工具箱）
+
+etcd 引擎/客户端能力（连接与证书参数、endpoint health/status、member list、db size、
+snapshot save/status/verify/restore）由独立的 etcd 工具箱提供：目录名 `etcd`、CLI
+`etcdtoolbox`、领域 API `etcd_*`、配置前缀 `ETTB_*`。
+
+`k8stoolbox` 只保留 Kubernetes 编排层与现场约定：k3s/kubeadm 默认证书路径、备份目录与
+manifest 契约、恢复时停控制面/切换数据目录/重启 kubelet 或 k3s、巡检上下文。
+需要 etcd 能力时在 `backup` / `restore` / `upgrade` / `space` 里按需
+`use_toolbox etcd`（不放进 bootstrap 强加载），并把 k8s 解析出的连接参数显式传给
+`etcd_*` API —— etcd 工具箱不读取 `K8S_*` / `ETCD_*` 配置。
+
+未安装 etcd 工具箱时，非 etcd 功能（resources/config 备份、集群巡检、部署升级等）照常可用；
+`backup all` 会跳过 etcd 部分并给出安装提示，不会整体失败。
+
 ## 命令一览
 
 | 组 | 命令 | 作用 |
 |---|---|---|
-| 备份与恢复 | `backup` | `all/etcd/resources/config/list/verify/diff/status/preflight/schedule/prune`，产物带 SHA256SUMS |
-| | `restore` | `etcd/resources/config`，默认演练，`--apply` 才动手 |
+| 备份与恢复 | `backup` | `all/etcd/resources/config/list/verify/diff/status/preflight/schedule/prune`，产物带 SHA256SUMS（etcd 快照委托 etcd 工具箱） |
+| | `restore` | `etcd/resources/config`，默认演练，`--apply` 才动手（etcd 快照恢复委托 etcd 工具箱，kubeadm/k3s 编排留在 k8s） |
 | | `export` | 集群状态导出（YAML 清单，适合 git 管理） |
 | 升级与部署 | `upgrade` | `precheck/plan/backup/apply/status` |
 | | `deploy` | `preflight/init/join/addon/app` |
