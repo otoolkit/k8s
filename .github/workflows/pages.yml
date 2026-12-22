@@ -1,6 +1,6 @@
 # Pages：校验站点并部署到 GitHub Pages
 # 触发：push 到 main 且改动了 docs/
-# 与 ci.yml 并行跑；站点就绪后可直接访问 https://yi-nology.github.io/k8stoolbox/
+# 与 ci.yml 并行跑；站点就绪后可直接访问 https://otoolkit.github.io/k8s/
 name: Pages
 
 on:
