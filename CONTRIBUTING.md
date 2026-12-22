@@ -5,7 +5,7 @@
 ## 开发环境
 
 ```bash
-git clone https://github.com/yi-nology/k8stoolbox.git
+git clone https://github.com/otoolkit/k8stoolbox.git
 cd k8stoolbox
 make test      # 必须绿
 make lint      # shellcheck
@@ -76,7 +76,7 @@ make lint
 
 ## 报 Bug
 
-用 [GitHub Issues](https://github.com/yi-nology/k8stoolbox/issues)，附上：
+用 [GitHub Issues](https://github.com/otoolkit/k8stoolbox/issues)，附上：
 
 ```bash
 k8stoolbox doctor --json    # 环境信息
