@@ -1,9 +1,9 @@
 # k8stoolbox
 
-[![CI](https://github.com/otoolkit/k8stoolbox/actions/workflows/ci.yml/badge.svg)](https://github.com/otoolkit/k8stoolbox/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/otoolkit/k8stoolbox)](https://github.com/otoolkit/k8stoolbox/releases)
+[![CI](https://github.com/otoolkit/k8s/actions/workflows/ci.yml/badge.svg)](https://github.com/otoolkit/k8s/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/otoolkit/k8s)](https://github.com/otoolkit/k8s/releases)
 [![Pages](https://img.shields.io/badge/🌐-使用网站-yi--nology.github.io/k8stoolbox-3fb950)](https://yi-nology.github.io/k8stoolbox/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/otoolkit/k8stoolbox/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/otoolkit/k8s/blob/main/LICENSE)
 [![Bash](https://img.shields.io/badge/bash-3.2%2B-4EAA25)](https://github.com/yi-nology/shellkit)
 [![shellkit](https://img.shields.io/badge/built%20on-shellkit-8A8A8A)](https://github.com/yi-nology/shellkit)
 
@@ -23,7 +23,7 @@
 
 ```bash
 # 在线：拉最新 Release，校验 SHA256 后装到 ~/.local/share/k8stoolbox
-curl -fsSL https://raw.githubusercontent.com/otoolkit/k8stoolbox/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/otoolkit/k8s/main/install.sh | bash
 
 # 离线：克隆/拷贝仓库后本地装（不联网）
 ./install.sh

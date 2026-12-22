@@ -1,11 +1,11 @@
 # K8sToolbox llms.txt
 
 > 离线可用的 Kubernetes 运维工具箱（Bash 3.2+，基于 shellkit）。覆盖备份/恢复、升级、部署、健康巡检、日志排障、清理、空间分析、现场打包、扩展与嵌入。
-> 本地入口 `./bin/k8stoolbox`；本文件的本地副本 `./bin/k8stoolbox llms`；站点 https://yi-nology.github.io/k8stoolbox/ ；源码 https://github.com/otoolkit/k8stoolbox
+> 本地入口 `./bin/k8stoolbox`；本文件的本地副本 `./bin/k8stoolbox llms`；站点 https://yi-nology.github.io/k8stoolbox/ ；源码 https://github.com/otoolkit/k8s
 
 ## 安装
 
-- 在线一键：`curl -fsSL https://raw.githubusercontent.com/otoolkit/k8stoolbox/main/install.sh | bash`
+- 在线一键：`curl -fsSL https://raw.githubusercontent.com/otoolkit/k8s/main/install.sh | bash`
 - 离线：克隆仓库后 `./install.sh`（`--prefix`/`--link-dir` 可选，`--uninstall` 卸载）
 - 免安装直接跑：仓库里 `./bin/k8stoolbox`（vendor 随工程走，无需安装）
 

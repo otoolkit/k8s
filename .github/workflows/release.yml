@@ -87,7 +87,7 @@ jobs:
           ### 文档
 
           - 使用网站: https://yi-nology.github.io/k8stoolbox/
-          - 源码: https://github.com/otoolkit/k8stoolbox
+          - 源码: https://github.com/otoolkit/k8s
           " \
             "dist/k8stoolbox-$VER.tar.gz" \
             "dist/SHA256SUMS"
