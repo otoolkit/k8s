@@ -173,9 +173,14 @@ k8s_etcd_toolbox_load() {
 # 出参全局：K8S_ETCD_ENDPOINTS / K8S_ETCD_CACERT / K8S_ETCD_CERT / K8S_ETCD_KEY。
 # Kubernetes 现场约定留在 k8s；解析结果显式传给 etcd 工具箱 API。
 k8s_etcd_settings() {
+  # 这些全局出参供 commands/*.sh 使用，shellcheck 单文件扫描看不到调用方。
+  # shellcheck disable=SC2034
   K8S_ETCD_ENDPOINTS=$(k8s_conf ETCD_ENDPOINTS "https://127.0.0.1:2379")
+  # shellcheck disable=SC2034
   K8S_ETCD_CACERT=$(k8s_conf_dd ETCD_CACERT "/var/lib/rancher/k3s/server/tls/etcd/ca.crt" "/etc/kubernetes/pki/etcd/ca.crt")
+  # shellcheck disable=SC2034
   K8S_ETCD_CERT=$(k8s_conf_dd ETCD_CERT "/var/lib/rancher/k3s/server/tls/etcd/server.crt" "/etc/kubernetes/pki/etcd/server.crt")
+  # shellcheck disable=SC2034
   K8S_ETCD_KEY=$(k8s_conf_dd ETCD_KEY "/var/lib/rancher/k3s/server/tls/etcd/server.key" "/etc/kubernetes/pki/etcd/server.key")
   return 0
 }
