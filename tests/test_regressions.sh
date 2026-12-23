@@ -36,6 +36,7 @@ assert_exit_code 2 "$ENTRY" health nosuchsub --json
 # 前置条件挪回用法校验之前，它照样绿 ⇒ 缺陷能溜过 2/3 的平台。
 # macos-latest CI 实测过这个形态：runner 没装 kubectl ⇒ 退 3，断言当场红。
 _path_saved=$PATH
+_bash_bin=$(command -v bash 2>/dev/null || printf '/bin/bash')
 _kubectl_bin=$(command -v kubectl 2>/dev/null || true)
 if [ -n "$_kubectl_bin" ]; then
   _kubectl_dir=$(dirname "$_kubectl_bin")
@@ -49,7 +50,7 @@ if [ -n "$_kubectl_bin" ]; then
   IFS=$_ifs_saved
   PATH=$_path_nokubectl
 fi
-assert_exit_code 2 "$ENTRY" health nosuchsub
+assert_exit_code 2 "$_bash_bin" "$ENTRY" health nosuchsub
 PATH=$_path_saved
 
 # ================= #2 --verbose =================
@@ -142,7 +143,13 @@ def reap(grace):
     while time.time() < deadline:
         wp, status = os.waitpid(pid, os.WNOHANG)
         if wp != 0:
-            return os.waitstatus_to_exitcode(status)
+            if hasattr(os, 'waitstatus_to_exitcode'):
+                return os.waitstatus_to_exitcode(status)
+            if os.WIFEXITED(status):
+                return os.WEXITSTATUS(status)
+            if os.WIFSIGNALED(status):
+                return -os.WTERMSIG(status)
+            return 1
         select.select([fd], [], [], 0.3)
     return None
 
