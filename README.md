@@ -151,6 +151,7 @@ manifest 契约、恢复时停控制面/切换数据目录/重启 kubelet 或 k3
 | 清理与空间 | `clean` | `pods/jobs/images/logs`，默认演练 |
 | | `space` | `report/analyze` |
 | 收集与工具 | `collect` | `bundle/list` 一键打包运维现场 |
+| | `related` | OToolkit 生态相关工具箱与联动提示（`--json`） |
 | | `cheat` `doctor` `version` | 速查卡 / 自检 / 版本 |
 | | `llms` | 打印 AI 参考（同 `docs/llms.txt`） |
 | 扩展与基础 | `extend` | `list/path/new/doc` 扩展管理 |

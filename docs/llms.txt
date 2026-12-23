@@ -21,7 +21,7 @@
 - **用法错优先于环境前置条件**：动作名写错时一律退 `2`（哪怕机器上没装 `kubectl`），消息指向「动作名写错」而不是「你少装了 kubectl」。
 - **子命令帮助**：`k8stoolbox <cmd> -h` 或 `k8stoolbox help <cmd>`（每个命令都有动作与选项的完整说明）；`k8stoolbox --help` 打印全部命令。
 
-## 命令速览（21 个）
+## 命令速览（22 个）
 
 | 命令 | 动作 | 关键选项 | 风险 |
 |---|---|---|---|
@@ -38,6 +38,7 @@
 | `clean` | `pods` `jobs` `images` `logs` | `--apply` | high |
 | `space` | `report` `analyze` | — | low |
 | `collect` | `bundle` `list` | `-o DIR` | low |
+| `related` | OToolkit 生态相关工具箱与联动提示 | `--json` | low |
 | `cheat` | `all` `backup` `kubectl` `etcd` …（主题速查；`etcd` 指向 etcd 工具箱提示） | — | low |
 | `doctor` | 工具链与工程自检 | — | low |
 | `api` | 打印公开库 API（嵌入方用） | — | low |
