@@ -42,6 +42,7 @@ k8stoolbox version — 打印版本信息
   shellkit <版本>
   template <版本>
   bash <版本>
+退出码: 0 成功
 EOF
 }
 

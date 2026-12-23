@@ -21,7 +21,7 @@ cmd_collect() {
       collect_bundle "$__outdir" || __rc=$?
       ;;
     list)
-      collect_list || __rc=$?
+      collect_list "$__outdir" || __rc=$?
       ;;
     *)
       log_error "未知动作: ${__action}（可用: bundle|list）"
@@ -132,8 +132,11 @@ collect_prune() {
 
 # collect_list —— 列出现有 bundle
 collect_list() {
-  local __root="" __f="" __n=0
+  local __outdir=${1:-} __root="" __f="" __n=0
   k8s_collect_root __root
+  if [ -n "$__outdir" ]; then
+    __root="$__outdir"
+  fi
   printf '%s\n' "# collect dir: $__root"
   printf '%-40s %10s %s\n' "BUNDLE" "SIZE" "MODIFIED"
   for __f in "$__root"/bundle-*.tar.gz; do
