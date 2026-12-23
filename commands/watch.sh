@@ -152,14 +152,13 @@ _watch_nodes() {
 }
 
 _watch_pods() {
-  local __bad=0 __l=""
-  while IFS= read -r __l || [ -n "$__l" ]; do
-    [ -z "$__l" ] && continue
-    __bad=$((__bad + 1))
-  done < <(k8s_kubectl get pods --all-namespaces \
+  local __bad=0
+  # 直接取 awk 的计数本身；不要用 while read 数行数——awk 只输出一行计数，
+  # 那样 __bad 恒为 1（健康集群也永远报「异常 Pod 1 个」）。
+  __bad=$(k8s_kubectl get pods --all-namespaces \
     -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}' 2>/dev/null \
     | awk '$1 != "Running" && $1 != "Succeeded" {n++} END {print n+0}')
-  if [ "$__bad" -gt 0 ]; then
+  if [ "${__bad:-0}" -gt 0 ]; then
     k8s_check_fail "异常 Pod $__bad 个"
   else
     k8s_check_ok "Pod 全部正常"
