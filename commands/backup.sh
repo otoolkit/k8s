@@ -49,6 +49,7 @@ cmd_backup() {
       ;;
     preflight)
       cmd_backup_preflight || return $?
+      return $?
       ;;
     schedule)
       cmd_backup_schedule
@@ -544,8 +545,8 @@ cmd_backup_diff() {
 
   # 3. 时间差
   local __t1 __t2
-  __t1=$(stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$__d1" 2>/dev/null || stat -c '%y' "$__d1" 2>/dev/null | cut -d. -f1)
-  __t2=$(stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$__d2" 2>/dev/null || stat -c '%y' "$__d2" 2>/dev/null | cut -d. -f1)
+  __t1=$(k8s_file_mtime_human "$__d1" 2>/dev/null || true)
+  __t2=$(k8s_file_mtime_human "$__d2" 2>/dev/null || true)
   printf '\n  时间: %s → %s\n' "${__t1:-?}" "${__t2:-?}"
 
   log_ok "差异对比完成"
@@ -581,7 +582,7 @@ cmd_backup_status() {
     __name=$(basename "$__d")
     __size=$(du -sh "$__d" 2>/dev/null | awk '{print $1}')
     __files=$(ls -1 "$__d" 2>/dev/null | wc -l | tr -d ' ')
-    __mtime=$(stat -f '%m' "$__d" 2>/dev/null || stat -c '%Y' "$__d" 2>/dev/null || echo 0)
+    __mtime=$(k8s_file_mtime "$__d" 2>/dev/null || echo 0)
     __age=$(( (__now - __mtime) / 86400 ))
 
     __has_etcd=0; __has_res=0; __has_cfg=0

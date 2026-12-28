@@ -2,6 +2,14 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.8] - 2026-12-28
+
+### Fixed
+- **GNU `stat -f` 兼容**：`backup status`、`backup diff`、`restore preflight` 不再受 GNU coreutils `stat -f` 输出污染影响。
+- **`backup preflight`**：修复缺少 return 导致误建 `preflight-*` 目录与 `mkdir ''` 的问题。
+- **恢复演练**：`restore resources/etcd` 演练模式不再被确认弹窗拦截，并正常展示演练计划。
+- **测试**：修复 `test_regressions` 在 kubectl 与 coreutils 同目录时的误判，新增 `test_backup_stat.sh`。
+
 ## [0.1.7] - 2026-12-15
 
 ### Fixed

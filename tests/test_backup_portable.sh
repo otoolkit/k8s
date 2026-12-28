@@ -11,6 +11,8 @@ set -u
 
 . "$TEST_ROOT/vendor/shellkit/lib/bootstrap.sh"
 . "$TEST_ROOT/lib/k8s.sh"
+# backup.sh 末尾会调用注册函数；这里只测 manifest/verify，给个空 stub
+k8tb_cmd() { :; }
 . "$TEST_ROOT/commands/backup.sh"
 
 D="$TEST_TMP_ROOT/bk"

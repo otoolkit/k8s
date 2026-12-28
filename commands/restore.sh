@@ -39,7 +39,15 @@ cmd_restore() {
     return 0
   fi
 
-  if [ -z "$__yes" ]; then
+  # etcd/resources 不带 --apply 是只读演练：先打印计划，不应要求确认
+  # （否则非交互下默认 n 直接「已取消」，演练计划永远看不到）。
+  local __dry=0
+  case "$__action" in
+    etcd | resources)
+      [ -z "$__apply" ] && __dry=1
+      ;;
+  esac
+  if [ "$__dry" != "1" ] && [ -z "$__yes" ]; then
     if ! confirm "确认从 $__dir 恢复 ${__action}？这会改动集群状态"; then
       log_warn "已取消"
       return 0
@@ -331,7 +339,7 @@ restore_preflight() {
 
   # 7. 备份年龄
   local __mtime="" __age_days=0
-  __mtime=$(stat -f '%m' "$__dir" 2>/dev/null || stat -c '%Y' "$__dir" 2>/dev/null || echo 0)
+  __mtime=$(k8s_file_mtime "$__dir" 2>/dev/null || echo 0)
   if [ "$__mtime" -gt 0 ]; then
     __age_days=$(( ($(date +%s) - __mtime) / 86400 ))
     if [ "$__age_days" -gt 30 ]; then

@@ -213,6 +213,29 @@ k8s_ts() {
   date +%Y%m%d%H%M%S
 }
 
+# k8s_file_mtime FILE —— 文件/目录的 Unix 修改时间（秒）。
+# GNU stat -c 与 BSD/macOS stat -f 分开尝试：GNU 的 stat -f 是 --file-system，
+# 会把 `File: "..."` 打到 stdout（即使退出码非 0），混进 $(... || ...) 的结果。
+k8s_file_mtime() {
+  local __f=${1:-} __m=""
+  [ -n "$__f" ] || return 1
+  __m=$(stat -c '%Y' "$__f" 2>/dev/null) || __m=$(stat -f '%m' "$__f" 2>/dev/null) || return 1
+  case "$__m" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  printf '%s\n' "$__m"
+}
+
+# k8s_file_mtime_human FILE —— "YYYY-MM-DD HH:MM[:SS]"（备份 diff 展示用）
+k8s_file_mtime_human() {
+  local __f=${1:-} __t=""
+  [ -n "$__f" ] || return 1
+  __t=$(stat -c '%y' "$__f" 2>/dev/null) || __t=$(stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$__f" 2>/dev/null) || return 1
+  __t=${__t%%.*}
+  __t=${__t% +*}
+  printf '%s\n' "$__t"
+}
+
 # k8s_backup_root OUTVAR —— 备份根目录（默认 /var/backups/k8stoolbox）
 k8s_backup_root() {
   local __tgt=${1:-} __d=""

@@ -37,18 +37,25 @@ assert_exit_code 2 "$ENTRY" health nosuchsub --json
 # macos-latest CI 实测过这个形态：runner 没装 kubectl ⇒ 退 3，断言当场红。
 _path_saved=$PATH
 _bash_bin=$(command -v bash 2>/dev/null || printf '/bin/bash')
-_kubectl_bin=$(command -v kubectl 2>/dev/null || true)
-if [ -n "$_kubectl_bin" ]; then
-  _kubectl_dir=$(dirname "$_kubectl_bin")
-  _path_nokubectl=""
+if command -v kubectl >/dev/null 2>&1; then
+  # 不能整目录删掉：/usr/bin/kubectl 与 dirname/readlink/tr 同目录（Kylin 等
+  # 发行版就是如此）。在临时目录里给 PATH 中除 kubectl 外的命令建软链，
+  # 得到「有 coreutils、没有 kubectl」的 PATH。
+  _shim="$TEST_TMP_ROOT/nokubectl-bin"
+  mkdir -p "$_shim"
   _ifs_saved=$IFS
   IFS=:
   for _p in $PATH; do
-    [ "$_p" = "$_kubectl_dir" ] && continue
-    _path_nokubectl="${_path_nokubectl:+${_path_nokubectl}:}${_p}"
+    [ -d "$_p" ] || continue
+    for _f in "$_p"/*; do
+      [ -e "$_f" ] || continue
+      _bn=${_f##*/}
+      [ "$_bn" = "kubectl" ] && continue
+      [ -e "$_shim/$_bn" ] || ln -s "$_f" "$_shim/$_bn" 2>/dev/null || true
+    done
   done
   IFS=$_ifs_saved
-  PATH=$_path_nokubectl
+  PATH="$_shim"
 fi
 assert_exit_code 2 "$_bash_bin" "$ENTRY" health nosuchsub
 PATH=$_path_saved
